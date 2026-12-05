@@ -10,7 +10,19 @@ import {
   UpdateWorkScheduleDto,
   WorkScheduleView,
 } from '@app/common';
-import { Body, Controller, Delete, Get, Inject, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from './security';
@@ -20,22 +32,36 @@ import { Roles } from './security';
 @ApiBearerAuth()
 @Controller('work-schedule')
 export class WorkScheduleController {
-  constructor(@Inject(SERVICES.ATTENDANCE) private readonly attendance: ClientProxy) {}
+  constructor(
+    @Inject(SERVICES.ATTENDANCE) private readonly attendance: ClientProxy,
+  ) {}
 
   @Get()
   get() {
-    return rpcCall<WorkScheduleView>(this.attendance, PATTERNS.SCHEDULE_GET, {});
+    return rpcCall<WorkScheduleView>(
+      this.attendance,
+      PATTERNS.SCHEDULE_GET,
+      {},
+    );
   }
 
   @Put()
   @Roles(Role.ADMIN)
   update(@Body() dto: UpdateWorkScheduleDto) {
-    return rpcCall<WorkScheduleView>(this.attendance, PATTERNS.SCHEDULE_UPDATE, dto);
+    return rpcCall<WorkScheduleView>(
+      this.attendance,
+      PATTERNS.SCHEDULE_UPDATE,
+      dto,
+    );
   }
 
   @Get('holidays')
   holidays(@Query() range: DateRangeQueryDto) {
-    return rpcCall<HolidayView[]>(this.attendance, PATTERNS.HOLIDAY_FIND_ALL, range);
+    return rpcCall<HolidayView[]>(
+      this.attendance,
+      PATTERNS.HOLIDAY_FIND_ALL,
+      range,
+    );
   }
 
   @Post('holidays')
@@ -46,13 +72,23 @@ export class WorkScheduleController {
 
   @Patch('holidays/:id')
   @Roles(Role.ADMIN)
-  updateHoliday(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateHolidayDto) {
-    return rpcCall<HolidayView>(this.attendance, PATTERNS.HOLIDAY_UPDATE, { id, dto });
+  updateHoliday(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateHolidayDto,
+  ) {
+    return rpcCall<HolidayView>(this.attendance, PATTERNS.HOLIDAY_UPDATE, {
+      id,
+      dto,
+    });
   }
 
   @Delete('holidays/:id')
   @Roles(Role.ADMIN)
   removeHoliday(@Param('id', ParseIntPipe) id: number) {
-    return rpcCall<{ id: number }>(this.attendance, PATTERNS.HOLIDAY_REMOVE, id);
+    return rpcCall<{ id: number }>(
+      this.attendance,
+      PATTERNS.HOLIDAY_REMOVE,
+      id,
+    );
   }
 }

@@ -8,6 +8,9 @@ async function bootstrap() {
   const options = tcpOptions('ATTENDANCE');
   const app = await NestFactory.createMicroservice(AttendanceModule, options);
   await app.listen();
-  Logger.log(`Attendance service listening on tcp://${options.options.host}:${options.options.port}`, 'Bootstrap');
+  Logger.log(
+    `Attendance service listening on tcp://${options.options.host}:${options.options.port}`,
+    'Bootstrap',
+  );
 }
 void bootstrap();

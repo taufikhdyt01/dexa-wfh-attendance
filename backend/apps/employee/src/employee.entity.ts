@@ -1,5 +1,10 @@
 import { Role, TimestampedEntity } from '@app/common';
-import { Column, DeleteDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  DeleteDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 @Entity('employees')
 export class Employee extends TimestampedEntity {
@@ -33,6 +38,11 @@ export class Employee extends TimestampedEntity {
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
 
-  @DeleteDateColumn({ name: 'deleted_at', type: 'datetime', precision: 3, select: false })
+  @DeleteDateColumn({
+    name: 'deleted_at',
+    type: 'datetime',
+    precision: 3,
+    select: false,
+  })
   deletedAt!: Date | null;
 }

@@ -1,5 +1,11 @@
 import { isRpcError } from '@app/common';
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { Response } from 'express';
 
@@ -13,7 +19,14 @@ export class RpcExceptionFilter implements ExceptionFilter {
     if (!isRpcError(error)) this.logger.error(error);
     const { statusCode, message } = isRpcError(error)
       ? error
-      : { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' };
-    host.switchToHttp().getResponse<Response>().status(statusCode).json({ statusCode, message });
+      : {
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Internal server error',
+        };
+    host
+      .switchToHttp()
+      .getResponse<Response>()
+      .status(statusCode)
+      .json({ statusCode, message });
   }
 }

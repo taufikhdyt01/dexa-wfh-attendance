@@ -9,7 +9,10 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
+  IsISO8601,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -18,8 +21,9 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
-import { Role } from './constants';
+import { LeaveType, RequestStatus, Role } from './constants';
 
 export class LoginDto {
   @IsEmail()
@@ -32,7 +36,9 @@ export class LoginDto {
 
 export class CreateEmployeeDto {
   /** Nomor induk karyawan, e.g. EMP001 */
-  @Matches(/^[A-Z0-9-]{3,20}$/, { message: 'employeeCode must be 3-20 uppercase letters, digits or dashes' })
+  @Matches(/^[A-Z0-9-]{3,20}$/, {
+    message: 'employeeCode must be 3-20 uppercase letters, digits or dashes',
+  })
   employeeCode!: string;
 
   @IsString()
@@ -114,18 +120,54 @@ export class ListAttendanceQueryDto extends PaginationQueryDto {
   dateTo?: string;
 }
 
-export class MyAttendanceQueryDto extends OmitType(ListAttendanceQueryDto, ['employeeId'] as const) {}
+export class MyAttendanceQueryDto extends OmitType(ListAttendanceQueryDto, [
+  'employeeId',
+] as const) {}
 
-export class AttendanceNoteDto {
+/** Optional browser geolocation sent with clock-in and clock-out (both coordinates or none). */
+export class LocationDto {
+  @ValidateIf(
+    (o: LocationDto) => o.latitude !== undefined || o.longitude !== undefined,
+  )
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @ValidateIf(
+    (o: LocationDto) => o.latitude !== undefined || o.longitude !== undefined,
+  )
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
+
+  /** Radius in metres reported by the browser */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100000)
+  accuracy?: number;
+}
+
+export class ClockInDto extends LocationDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
   notes?: string;
 }
 
-export class ExportAttendanceQueryDto extends OmitType(ListAttendanceQueryDto, ['page', 'limit'] as const) {}
+export class ExportAttendanceQueryDto extends OmitType(ListAttendanceQueryDto, [
+  'page',
+  'limit',
+] as const) {}
 
-export class DateRangeQueryDto extends OmitType(ExportAttendanceQueryDto, ['employeeId'] as const) {}
+export class DateRangeQueryDto extends OmitType(ExportAttendanceQueryDto, [
+  'employeeId',
+] as const) {}
 
 export class ChangePasswordDto {
   @IsString()
@@ -139,7 +181,9 @@ export class ChangePasswordDto {
 
 export class UpdateWorkScheduleDto {
   /** HH:mm, e.g. 09:00 */
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'workStartTime must be HH:mm' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'workStartTime must be HH:mm',
+  })
   workStartTime!: string;
 
   /** Minutes after the start time that still count as on time */
@@ -170,3 +214,67 @@ export class HolidayDto {
 }
 
 export class UpdateHolidayDto extends PartialType(HolidayDto) {}
+
+export class CreateLeaveDto {
+  @IsEnum(LeaveType)
+  type!: LeaveType;
+
+  /** YYYY-MM-DD */
+  @IsDateString({ strict: true })
+  startDate!: string;
+
+  /** YYYY-MM-DD, inclusive */
+  @IsDateString({ strict: true })
+  endDate!: string;
+
+  @IsString()
+  @Length(5, 500)
+  reason!: string;
+}
+
+export class CreateCorrectionDto {
+  @IsInt()
+  attendanceId!: number;
+
+  /** The clock-out time the employee forgot to record (ISO 8601) */
+  @IsISO8601({ strict: true })
+  clockOutAt!: string;
+
+  @IsString()
+  @Length(5, 500)
+  reason!: string;
+}
+
+export class ReviewRequestDto {
+  @IsIn([RequestStatus.APPROVED, RequestStatus.REJECTED])
+  status!: RequestStatus.APPROVED | RequestStatus.REJECTED;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+}
+
+export class ListRequestsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsEnum(RequestStatus)
+  status?: RequestStatus;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  employeeId?: number;
+
+  /** Requests overlapping this range (YYYY-MM-DD, inclusive) */
+  @IsOptional()
+  @IsDateString({ strict: true })
+  dateFrom?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  dateTo?: string;
+}
+
+export class MyRequestsQueryDto extends OmitType(ListRequestsQueryDto, [
+  'employeeId',
+] as const) {}

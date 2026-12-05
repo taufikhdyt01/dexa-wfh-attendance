@@ -9,7 +9,10 @@ export class WorkSchedule {
   @Column({
     name: 'work_start_time',
     type: 'time',
-    transformer: { to: (v: string) => `${v}:00`, from: (v: string) => v.slice(0, 5) },
+    transformer: {
+      to: (v: string) => `${v}:00`,
+      from: (v: string) => v.slice(0, 5),
+    },
   })
   workStartTime!: string;
 

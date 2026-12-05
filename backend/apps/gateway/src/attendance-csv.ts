@@ -1,5 +1,7 @@
 import { AttendanceView, localDateTime } from '@app/common';
 
+const BOM = String.fromCharCode(0xfeff);
+
 const HEADERS = [
   'Date',
   'Employee Code',
@@ -14,7 +16,9 @@ const HEADERS = [
 ];
 
 /** Quotes every cell and defuses spreadsheet formulas (=, +, -, @) coming from user input. */
-export function csvCell(value: unknown): string {
+export function csvCell(
+  value: string | number | boolean | null | undefined,
+): string {
   let text = value === null || value === undefined ? '' : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
@@ -38,5 +42,5 @@ export function attendanceCsv(rows: AttendanceView[]): string {
       .map(csvCell)
       .join(','),
   );
-  return `﻿${[HEADERS.map(csvCell).join(','), ...lines].join('\r\n')}\r\n`;
+  return `${BOM}${[HEADERS.map(csvCell).join(','), ...lines].join('\r\n')}\r\n`;
 }

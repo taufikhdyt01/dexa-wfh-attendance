@@ -2,7 +2,12 @@ import { env } from './env';
 
 const timeZone = env('APP_TIMEZONE', 'Asia/Jakarta');
 const dateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone });
-const timeFormatter = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const timeFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 const dateTimeFormatter = new Intl.DateTimeFormat('sv-SE', {
   timeZone,
   year: 'numeric',
@@ -35,9 +40,17 @@ export function weekday(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
-const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const toMinutes = (hhmm: string) =>
+  Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** True when `at` (local time) is after the work start time plus the tolerance. */
-export function isLateAt(at: Date, workStartTime: string, toleranceMinutes: number): boolean {
-  return toMinutes(timeFormatter.format(at)) > toMinutes(workStartTime) + toleranceMinutes;
+export function isLateAt(
+  at: Date,
+  workStartTime: string,
+  toleranceMinutes: number,
+): boolean {
+  return (
+    toMinutes(timeFormatter.format(at)) >
+    toMinutes(workStartTime) + toleranceMinutes
+  );
 }

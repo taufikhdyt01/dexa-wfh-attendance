@@ -3,6 +3,7 @@ import {
   calendarDate,
   DailyStat,
   DateRangeQueryDto,
+  GeoLocation,
   isLateAt,
   ListAttendanceQueryDto,
   Paginated,
@@ -24,45 +25,101 @@ import {
 import { Attendance, AttendanceBreak } from './attendance.entity';
 import { ScheduleService } from './schedule.service';
 
-export interface ClockInPayload {
+export interface ClockOutPayload {
   employeeId: number;
   photo: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+}
+
+export interface ClockInPayload extends ClockOutPayload {
   notes?: string;
 }
 
-export type ClockOutPayload = Omit<ClockInPayload, 'notes'>;
+const location = (
+  latitude: number | null,
+  longitude: number | null,
+  accuracy: number | null,
+): GeoLocation | null =>
+  latitude === null || longitude === null
+    ? null
+    : { latitude, longitude, accuracy };
 
 const MINUTE = 60_000;
 
 /** Adds break and net working minutes; an open break counts until clock-out, or until `now` while still working. */
-export function summarize(attendance: Attendance, now = new Date()): AttendanceView {
-  const breaks = [...(attendance.breaks ?? [])].sort((a, b) => +a.startedAt - +b.startedAt);
+export function summarize(
+  attendance: Attendance,
+  now = new Date(),
+): AttendanceView {
+  const breaks = [...(attendance.breaks ?? [])].sort(
+    (a, b) => +a.startedAt - +b.startedAt,
+  );
   const breakMs = breaks.reduce(
-    (sum, b) => sum + (+(b.endedAt ?? attendance.clockOutAt ?? now) - +b.startedAt),
+    (sum, b) =>
+      sum + (+(b.endedAt ?? attendance.clockOutAt ?? now) - +b.startedAt),
     0,
   );
-  const workMs = attendance.clockOutAt ? +attendance.clockOutAt - +attendance.clockInAt - breakMs : null;
+  const workMs = attendance.clockOutAt
+    ? +attendance.clockOutAt - +attendance.clockInAt - breakMs
+    : null;
+  const {
+    clockInLatitude,
+    clockInLongitude,
+    clockInAccuracy,
+    clockOutLatitude,
+    clockOutLongitude,
+    clockOutAccuracy,
+    ...rest
+  } = attendance;
   return {
-    ...attendance,
-    breaks: breaks.map(({ id, startedAt, endedAt }) => ({ id, startedAt, endedAt })),
+    ...rest,
+    clockInLocation: location(
+      clockInLatitude,
+      clockInLongitude,
+      clockInAccuracy,
+    ),
+    clockOutLocation: location(
+      clockOutLatitude,
+      clockOutLongitude,
+      clockOutAccuracy,
+    ),
+    breaks: breaks.map(({ id, startedAt, endedAt }) => ({
+      id,
+      startedAt,
+      endedAt,
+    })),
     breakMinutes: Math.round(breakMs / MINUTE),
-    workMinutes: workMs === null ? null : Math.max(0, Math.round(workMs / MINUTE)),
+    workMinutes:
+      workMs === null ? null : Math.max(0, Math.round(workMs / MINUTE)),
   };
 }
 
 @Injectable()
 export class AttendanceService {
   constructor(
-    @InjectRepository(Attendance) private readonly attendances: Repository<Attendance>,
+    @InjectRepository(Attendance)
+    private readonly attendances: Repository<Attendance>,
     private readonly schedule: ScheduleService,
   ) {}
 
-  async clockIn({ employeeId, photo, notes }: ClockInPayload): Promise<AttendanceView> {
+  async clockIn({
+    employeeId,
+    photo,
+    notes,
+    latitude,
+    longitude,
+    accuracy,
+  }: ClockInPayload): Promise<AttendanceView> {
     const now = new Date();
     const date = calendarDate(now);
-    const { workStartTime, lateToleranceMinutes, workDays } = await this.schedule.getSchedule();
+    const { workStartTime, lateToleranceMinutes, workDays } =
+      await this.schedule.getSchedule();
     // Lateness only applies on working days; clocking in on a weekend or holiday is never late.
-    const workday = workDays.includes(weekday(date)) && !(await this.schedule.isHoliday(date));
+    const workday =
+      workDays.includes(weekday(date)) &&
+      !(await this.schedule.isHoliday(date));
     try {
       const saved = await this.attendances.save(
         this.attendances.create({
@@ -72,29 +129,61 @@ export class AttendanceService {
           clockInPhoto: photo,
           isLate: workday && isLateAt(now, workStartTime, lateToleranceMinutes),
           notes: notes?.trim() || null,
+          clockInLatitude: latitude ?? null,
+          clockInLongitude: longitude ?? null,
+          clockInAccuracy: accuracy === undefined ? null : Math.round(accuracy),
         }),
       );
       saved.breaks = [];
       return summarize(saved);
     } catch (err) {
-      if (isDuplicateKey(err)) throw rpcError(HttpStatus.CONFLICT, 'You have already clocked in today');
+      if (isDuplicateKey(err))
+        throw rpcError(
+          HttpStatus.CONFLICT,
+          'You have already clocked in today',
+        );
       throw err;
     }
   }
 
-  clockOut({ employeeId, photo }: ClockOutPayload): Promise<AttendanceView> {
+  clockOut({
+    employeeId,
+    photo,
+    latitude,
+    longitude,
+    accuracy,
+  }: ClockOutPayload): Promise<AttendanceView> {
     return this.withTodayLocked(employeeId, async (m, attendance, now) => {
-      await m.update(AttendanceBreak, { attendanceId: attendance.id, endedAt: IsNull() }, { endedAt: now });
-      await m.update(Attendance, attendance.id, { clockOutAt: now, clockOutPhoto: photo, updatedAt: now });
+      await m.update(
+        AttendanceBreak,
+        { attendanceId: attendance.id, endedAt: IsNull() },
+        { endedAt: now },
+      );
+      await m.update(Attendance, attendance.id, {
+        clockOutAt: now,
+        clockOutPhoto: photo,
+        clockOutLatitude: latitude ?? null,
+        clockOutLongitude: longitude ?? null,
+        clockOutAccuracy: accuracy === undefined ? null : Math.round(accuracy),
+        updatedAt: now,
+      });
     });
   }
 
   startBreak(employeeId: number): Promise<AttendanceView> {
     return this.withTodayLocked(employeeId, async (m, attendance, now) => {
-      if (await m.existsBy(AttendanceBreak, { attendanceId: attendance.id, endedAt: IsNull() })) {
+      if (
+        await m.existsBy(AttendanceBreak, {
+          attendanceId: attendance.id,
+          endedAt: IsNull(),
+        })
+      ) {
         throw rpcError(HttpStatus.CONFLICT, 'You are already on a break');
       }
-      await m.insert(AttendanceBreak, { attendanceId: attendance.id, startedAt: now });
+      await m.insert(AttendanceBreak, {
+        attendanceId: attendance.id,
+        startedAt: now,
+      });
     });
   }
 
@@ -105,7 +194,8 @@ export class AttendanceService {
         { attendanceId: attendance.id, endedAt: IsNull() },
         { endedAt: now },
       );
-      if (!affected) throw rpcError(HttpStatus.CONFLICT, 'You are not on a break');
+      if (!affected)
+        throw rpcError(HttpStatus.CONFLICT, 'You are not on a break');
     });
   }
 
@@ -117,7 +207,13 @@ export class AttendanceService {
     return attendance && summarize(attendance);
   }
 
-  async findAll({ page, limit, employeeId, dateFrom, dateTo }: ListAttendanceQueryDto): Promise<Paginated<AttendanceView>> {
+  async findAll({
+    page,
+    limit,
+    employeeId,
+    dateFrom,
+    dateTo,
+  }: ListAttendanceQueryDto): Promise<Paginated<AttendanceView>> {
     const where: FindOptionsWhere<Attendance> = {};
     if (employeeId) where.employeeId = employeeId;
     if (dateFrom && dateTo) where.attendanceDate = Between(dateFrom, dateTo);
@@ -136,17 +232,27 @@ export class AttendanceService {
   }
 
   /** Present and late counts per day; days without attendance are omitted. */
-  async dailyStats({ dateFrom, dateTo }: Required<DateRangeQueryDto>): Promise<DailyStat[]> {
+  async dailyStats({
+    dateFrom,
+    dateTo,
+  }: Required<DateRangeQueryDto>): Promise<DailyStat[]> {
     const rows = await this.attendances
       .createQueryBuilder('a')
       .select("DATE_FORMAT(a.attendance_date, '%Y-%m-%d')", 'date')
       .addSelect('COUNT(*)', 'present')
       .addSelect('SUM(a.is_late)', 'late')
-      .where('a.attendance_date BETWEEN :dateFrom AND :dateTo', { dateFrom, dateTo })
+      .where('a.attendance_date BETWEEN :dateFrom AND :dateTo', {
+        dateFrom,
+        dateTo,
+      })
       .groupBy('a.attendance_date')
       .orderBy('a.attendance_date')
       .getRawMany<{ date: string; present: string; late: string }>();
-    return rows.map((r) => ({ date: r.date, present: Number(r.present), late: Number(r.late) }));
+    return rows.map((r) => ({
+      date: r.date,
+      present: Number(r.present),
+      late: Number(r.late),
+    }));
   }
 
   /**
@@ -155,22 +261,39 @@ export class AttendanceService {
    */
   private async withTodayLocked(
     employeeId: number,
-    change: (m: EntityManager, attendance: Attendance, now: Date) => Promise<void>,
+    change: (
+      m: EntityManager,
+      attendance: Attendance,
+      now: Date,
+    ) => Promise<void>,
   ): Promise<AttendanceView> {
     const id = await this.attendances.manager.transaction(async (m) => {
       const attendance = await m.findOne(Attendance, {
         where: { employeeId, attendanceDate: calendarDate() },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!attendance) throw rpcError(HttpStatus.BAD_REQUEST, 'You have not clocked in today');
-      if (attendance.clockOutAt) throw rpcError(HttpStatus.CONFLICT, 'You have already clocked out today');
+      if (!attendance)
+        throw rpcError(HttpStatus.BAD_REQUEST, 'You have not clocked in today');
+      if (attendance.clockOutAt)
+        throw rpcError(
+          HttpStatus.CONFLICT,
+          'You have already clocked out today',
+        );
       await change(m, attendance, new Date());
       return attendance.id;
     });
-    return summarize(await this.attendances.findOneOrFail({ where: { id }, relations: { breaks: true } }));
+    return summarize(
+      await this.attendances.findOneOrFail({
+        where: { id },
+        relations: { breaks: true },
+      }),
+    );
   }
 }
 
 function isDuplicateKey(err: unknown): boolean {
-  return err instanceof QueryFailedError && (err.driverError as { code?: string }).code === 'ER_DUP_ENTRY';
+  return (
+    err instanceof QueryFailedError &&
+    (err.driverError as { code?: string }).code === 'ER_DUP_ENTRY'
+  );
 }

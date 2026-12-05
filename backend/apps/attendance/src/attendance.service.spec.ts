@@ -28,8 +28,18 @@ describe('summarize()', () => {
       ...base,
       clockOutAt: at('2026-12-04T11:00:00Z'),
       breaks: [
-        { id: 1, attendanceId: 1, startedAt: at('2026-12-04T05:00:00Z'), endedAt: at('2026-12-04T05:45:00Z') },
-        { id: 2, attendanceId: 1, startedAt: at('2026-12-04T08:00:00Z'), endedAt: at('2026-12-04T08:15:00Z') },
+        {
+          id: 1,
+          attendanceId: 1,
+          startedAt: at('2026-12-04T05:00:00Z'),
+          endedAt: at('2026-12-04T05:45:00Z'),
+        },
+        {
+          id: 2,
+          attendanceId: 1,
+          startedAt: at('2026-12-04T08:00:00Z'),
+          endedAt: at('2026-12-04T08:15:00Z'),
+        },
       ],
     } as Attendance);
     expect(view.breakMinutes).toBe(60);
@@ -41,7 +51,14 @@ describe('summarize()', () => {
       {
         ...base,
         clockOutAt: null,
-        breaks: [{ id: 1, attendanceId: 1, startedAt: at('2026-12-04T05:00:00Z'), endedAt: null }],
+        breaks: [
+          {
+            id: 1,
+            attendanceId: 1,
+            startedAt: at('2026-12-04T05:00:00Z'),
+            endedAt: null,
+          },
+        ],
       } as Attendance,
       at('2026-12-04T05:20:00Z'),
     );

@@ -31,9 +31,33 @@ export const PATTERNS = {
   HOLIDAY_CREATE: 'holiday.create',
   HOLIDAY_UPDATE: 'holiday.update',
   HOLIDAY_REMOVE: 'holiday.remove',
+
+  LEAVE_CREATE: 'leave.create',
+  LEAVE_FIND_ALL: 'leave.find_all',
+  LEAVE_CANCEL: 'leave.cancel',
+  LEAVE_REVIEW: 'leave.review',
+
+  CORRECTION_CREATE: 'correction.create',
+  CORRECTION_FIND_ALL: 'correction.find_all',
+  CORRECTION_CANCEL: 'correction.cancel',
+  CORRECTION_REVIEW: 'correction.review',
 } as const;
 
 export enum Role {
   ADMIN = 'ADMIN',
   EMPLOYEE = 'EMPLOYEE',
+}
+
+export enum LeaveType {
+  ANNUAL = 'ANNUAL',
+  SICK = 'SICK',
+  PERMISSION = 'PERMISSION',
+}
+
+/** Lifecycle shared by leave requests and clock-out corrections. */
+export enum RequestStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  CANCELLED = 'CANCELLED',
 }

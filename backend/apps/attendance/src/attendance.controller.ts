@@ -8,7 +8,11 @@ import {
 } from '@app/common';
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { AttendanceService, ClockInPayload, ClockOutPayload } from './attendance.service';
+import {
+  AttendanceService,
+  ClockInPayload,
+  ClockOutPayload,
+} from './attendance.service';
 import { ScheduleService } from './schedule.service';
 
 @Controller()

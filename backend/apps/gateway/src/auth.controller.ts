@@ -1,7 +1,30 @@
-import { AuthResult, ChangePasswordDto, EmployeeView, JwtPayload, LoginDto, PATTERNS, rpcCall, SERVICES } from '@app/common';
-import { Body, Controller, Get, HttpCode, Inject, Patch, Post } from '@nestjs/common';
+import {
+  AuthResult,
+  ChangePasswordDto,
+  EmployeeView,
+  JwtPayload,
+  LoginDto,
+  PATTERNS,
+  rpcCall,
+  SERVICES,
+} from '@app/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
 import { CurrentUser, Public } from './security';
 
 @ApiTags('Auth')
@@ -13,6 +36,10 @@ export class AuthController {
   ) {}
 
   @Public()
+  @UseGuards(ThrottlerGuard)
+  @ApiTooManyRequestsResponse({
+    description: 'More than 5 attempts per minute',
+  })
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
@@ -23,12 +50,23 @@ export class AuthController {
   @ApiBearerAuth()
   @Get('me')
   me(@CurrentUser() user: JwtPayload) {
-    return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_FIND_ONE, user.sub);
+    return rpcCall<EmployeeView>(
+      this.employees,
+      PATTERNS.EMPLOYEE_FIND_ONE,
+      user.sub,
+    );
   }
 
   @ApiBearerAuth()
   @Patch('me/password')
-  changePassword(@CurrentUser() user: JwtPayload, @Body() dto: ChangePasswordDto) {
-    return rpcCall<{ id: number }>(this.employees, PATTERNS.EMPLOYEE_CHANGE_PASSWORD, { id: user.sub, dto });
+  changePassword(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return rpcCall<{ id: number }>(
+      this.employees,
+      PATTERNS.EMPLOYEE_CHANGE_PASSWORD,
+      { id: user.sub, dto },
+    );
   }
 }

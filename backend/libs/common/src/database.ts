@@ -1,12 +1,12 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
-import { MixedList } from 'typeorm';
+import { DataSourceOptions } from 'typeorm';
 import { env, envInt } from './env';
 
 /** MySQL connection for a service-owned database; schema is managed by migrations only. */
 export function mysqlOptions(
   database: string,
-  entities: MixedList<Function>,
-  migrations: MixedList<Function>,
+  entities: NonNullable<DataSourceOptions['entities']>,
+  migrations: NonNullable<DataSourceOptions['migrations']>,
 ): TypeOrmModuleOptions {
   return {
     type: 'mysql',

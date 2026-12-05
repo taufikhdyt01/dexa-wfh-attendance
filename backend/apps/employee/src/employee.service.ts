@@ -8,7 +8,12 @@ import {
   rpcError,
   UpdateEmployeeDto,
 } from '@app/common';
-import { HttpStatus, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { compare, hash } from 'bcryptjs';
 import { FindOptionsWhere, In, Like, Not, Repository } from 'typeorm';
@@ -20,14 +25,24 @@ const BCRYPT_ROUNDS = 10;
 export class EmployeeService implements OnApplicationBootstrap {
   private readonly logger = new Logger(EmployeeService.name);
 
-  constructor(@InjectRepository(Employee) private readonly employees: Repository<Employee>) {}
+  constructor(
+    @InjectRepository(Employee)
+    private readonly employees: Repository<Employee>,
+  ) {}
 
   /** Creates the first accounts from SEED_* env vars when the table is empty; credentials never live in code. */
   async onApplicationBootstrap() {
     if (await this.employees.count({ withDeleted: true })) return;
-    const { SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_EMPLOYEE_EMAIL, SEED_EMPLOYEE_PASSWORD } = process.env;
+    const {
+      SEED_ADMIN_EMAIL,
+      SEED_ADMIN_PASSWORD,
+      SEED_EMPLOYEE_EMAIL,
+      SEED_EMPLOYEE_PASSWORD,
+    } = process.env;
     if (!SEED_ADMIN_EMAIL || !SEED_ADMIN_PASSWORD) {
-      this.logger.warn('No employees yet and SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD are not set: skipping seed');
+      this.logger.warn(
+        'No employees yet and SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD are not set: skipping seed',
+      );
       return;
     }
     await this.create({
@@ -49,19 +64,29 @@ export class EmployeeService implements OnApplicationBootstrap {
         department: 'Information Technology',
       });
     }
-    this.logger.log('Seeded initial accounts from SEED_* environment variables');
+    this.logger.log(
+      'Seeded initial accounts from SEED_* environment variables',
+    );
   }
 
   async create(dto: CreateEmployeeDto): Promise<EmployeeView> {
     await this.assertUnique(dto);
     const { password, ...data } = dto;
     const saved = await this.employees.save(
-      this.employees.create({ ...data, passwordHash: await hash(password, BCRYPT_ROUNDS) }),
+      this.employees.create({
+        ...data,
+        passwordHash: await hash(password, BCRYPT_ROUNDS),
+      }),
     );
     return this.findOne(saved.id);
   }
 
-  async findAll({ page, limit, search, role }: ListEmployeesQueryDto): Promise<Paginated<EmployeeView>> {
+  async findAll({
+    page,
+    limit,
+    search,
+    role,
+  }: ListEmployeesQueryDto): Promise<Paginated<EmployeeView>> {
     const base: FindOptionsWhere<Employee> = role ? { role } : {};
     const term = search?.trim() ? Like(`%${search.trim()}%`) : undefined;
     const where = term
@@ -82,7 +107,8 @@ export class EmployeeService implements OnApplicationBootstrap {
 
   async findOne(id: number): Promise<Employee> {
     const employee = await this.employees.findOneBy({ id });
-    if (!employee) throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
+    if (!employee)
+      throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
     return employee;
   }
 
@@ -112,22 +138,40 @@ export class EmployeeService implements OnApplicationBootstrap {
   findActive(): Promise<EmployeeSummary[]> {
     return this.employees.find({
       where: { isActive: true },
-      select: { id: true, employeeCode: true, fullName: true, department: true, position: true },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        department: true,
+        position: true,
+      },
       order: { fullName: 'ASC' },
     });
   }
 
   /** Returns the employee when the credentials match an active account; the hash never leaves this service. */
-  async validateCredentials(email: string, password: string): Promise<EmployeeView | null> {
+  async validateCredentials(
+    email: string,
+    password: string,
+  ): Promise<EmployeeView | null> {
     const employee = await this.findWithHash('e.email = :email', { email });
-    if (!employee?.isActive || !(await compare(password, employee.passwordHash))) return null;
+    if (
+      !employee?.isActive ||
+      !(await compare(password, employee.passwordHash))
+    )
+      return null;
     const { passwordHash: _hash, ...view } = employee;
     return view;
   }
 
-  async changePassword(id: number, currentPassword: string, newPassword: string): Promise<{ id: number }> {
+  async changePassword(
+    id: number,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ id: number }> {
     const employee = await this.findWithHash('e.id = :id', { id });
-    if (!employee) throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
+    if (!employee)
+      throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
     if (!(await compare(currentPassword, employee.passwordHash))) {
       throw rpcError(HttpStatus.BAD_REQUEST, 'Current password is incorrect');
     }
@@ -137,18 +181,34 @@ export class EmployeeService implements OnApplicationBootstrap {
   }
 
   private findWithHash(where: string, params: Record<string, unknown>) {
-    return this.employees.createQueryBuilder('e').addSelect('e.passwordHash').where(where, params).getOne();
+    return this.employees
+      .createQueryBuilder('e')
+      .addSelect('e.passwordHash')
+      .where(where, params)
+      .getOne();
   }
 
-  private async assertUnique({ email, employeeCode }: UpdateEmployeeDto, exceptId?: number) {
+  private async assertUnique(
+    { email, employeeCode }: UpdateEmployeeDto,
+    exceptId?: number,
+  ) {
     const others = exceptId ? { id: Not(exceptId) } : {};
     const checks = [
       { field: 'email', where: email && { ...others, email } },
-      { field: 'employeeCode', where: employeeCode && { ...others, employeeCode } },
+      {
+        field: 'employeeCode',
+        where: employeeCode && { ...others, employeeCode },
+      },
     ];
     for (const { field, where } of checks) {
-      if (where && (await this.employees.exists({ where, withDeleted: true }))) {
-        throw rpcError(HttpStatus.CONFLICT, `${field} is already used by another employee`);
+      if (
+        where &&
+        (await this.employees.exists({ where, withDeleted: true }))
+      ) {
+        throw rpcError(
+          HttpStatus.CONFLICT,
+          `${field} is already used by another employee`,
+        );
       }
     }
   }

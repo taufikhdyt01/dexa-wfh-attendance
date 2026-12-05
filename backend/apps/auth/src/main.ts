@@ -8,6 +8,9 @@ async function bootstrap() {
   const options = tcpOptions('AUTH');
   const app = await NestFactory.createMicroservice(AuthModule, options);
   await app.listen();
-  Logger.log(`Auth service listening on tcp://${options.options.host}:${options.options.port}`, 'Bootstrap');
+  Logger.log(
+    `Auth service listening on tcp://${options.options.host}:${options.options.port}`,
+    'Bootstrap',
+  );
 }
 void bootstrap();

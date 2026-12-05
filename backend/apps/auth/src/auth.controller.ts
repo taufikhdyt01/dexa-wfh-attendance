@@ -1,4 +1,13 @@
-import { AuthResult, EmployeeView, JwtPayload, LoginDto, PATTERNS, rpcCall, rpcError, SERVICES } from '@app/common';
+import {
+  AuthResult,
+  EmployeeView,
+  JwtPayload,
+  LoginDto,
+  PATTERNS,
+  rpcCall,
+  rpcError,
+  SERVICES,
+} from '@app/common';
 import { Controller, HttpStatus, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ClientProxy, MessagePattern, Payload } from '@nestjs/microservices';
@@ -17,9 +26,15 @@ export class AuthController {
       PATTERNS.EMPLOYEE_VALIDATE_CREDENTIALS,
       credentials,
     );
-    if (!user) throw rpcError(HttpStatus.UNAUTHORIZED, 'Invalid email or password');
+    if (!user)
+      throw rpcError(HttpStatus.UNAUTHORIZED, 'Invalid email or password');
 
-    const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role, name: user.fullName };
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.fullName,
+    };
     return { accessToken: await this.jwt.signAsync(payload), user };
   }
 }

@@ -1,9 +1,10 @@
 import {
-  AttendanceNoteDto,
   AttendanceView,
+  ClockInDto,
   ExportAttendanceQueryDto,
   JwtPayload,
   ListAttendanceQueryDto,
+  LocationDto,
   MyAttendanceQueryDto,
   Paginated,
   PATTERNS,
@@ -14,6 +15,9 @@ import {
 import {
   BadRequestException,
   Body,
+  ForbiddenException,
+  NotFoundException,
+  Param,
   Controller,
   Get,
   HttpCode,
@@ -26,12 +30,19 @@ import {
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiProduces, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { rm } from 'node:fs/promises';
 import { attendanceCsv } from './attendance-csv';
 import { withEmployees } from './employee-lookup';
-import { photoUpload } from './photo-upload';
+import { join } from 'node:path';
+import { PHOTO_NAME, photoUpload, UPLOAD_DIR } from './photo-upload';
 import { CurrentUser, Roles } from './security';
 
 // ponytail: single CSV request capped at 5000 rows; stream or paginate if reports grow beyond that.
@@ -42,8 +53,15 @@ const photoBody = (withNotes: boolean) => ({
     type: 'object',
     required: ['photo'],
     properties: {
-      photo: { type: 'string', format: 'binary', description: 'JPG, PNG or WEBP, max 2 MB' },
+      photo: {
+        type: 'string',
+        format: 'binary',
+        description: 'JPG, PNG or WEBP, max 2 MB',
+      },
       ...(withNotes && { notes: { type: 'string', maxLength: 255 } }),
+      latitude: { type: 'number', description: 'Optional, from the browser' },
+      longitude: { type: 'number' },
+      accuracy: { type: 'number', description: 'Metres' },
     },
   },
 });
@@ -65,10 +83,14 @@ export class AttendanceController {
   clockIn(
     @CurrentUser() user: JwtPayload,
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Body() { notes }: AttendanceNoteDto,
+    @Body() body: ClockInDto,
   ) {
     return this.withPhoto(file, (photo) =>
-      rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_CLOCK_IN, { employeeId: user.sub, photo, notes }),
+      rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_CLOCK_IN, {
+        ...body,
+        employeeId: user.sub,
+        photo,
+      }),
     );
   }
 
@@ -77,43 +99,73 @@ export class AttendanceController {
   @ApiConsumes('multipart/form-data')
   @ApiBody(photoBody(false))
   @UseInterceptors(FileInterceptor('photo', photoUpload))
-  clockOut(@CurrentUser() user: JwtPayload, @UploadedFile() file: Express.Multer.File | undefined) {
+  clockOut(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() location: LocationDto,
+  ) {
     return this.withPhoto(file, (photo) =>
-      rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_CLOCK_OUT, { employeeId: user.sub, photo }),
+      rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_CLOCK_OUT, {
+        ...location,
+        employeeId: user.sub,
+        photo,
+      }),
     );
   }
 
   @Post('breaks/start')
   @HttpCode(200)
   startBreak(@CurrentUser() user: JwtPayload) {
-    return rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_BREAK_START, user.sub);
+    return rpcCall<AttendanceView>(
+      this.attendance,
+      PATTERNS.ATTENDANCE_BREAK_START,
+      user.sub,
+    );
   }
 
   @Post('breaks/end')
   @HttpCode(200)
   endBreak(@CurrentUser() user: JwtPayload) {
-    return rpcCall<AttendanceView>(this.attendance, PATTERNS.ATTENDANCE_BREAK_END, user.sub);
+    return rpcCall<AttendanceView>(
+      this.attendance,
+      PATTERNS.ATTENDANCE_BREAK_END,
+      user.sub,
+    );
   }
 
   /** Today's record for the signed-in user, or null before clock-in. */
   @Get('today')
   async today(@CurrentUser() user: JwtPayload) {
-    return { data: await rpcCall<AttendanceView | null>(this.attendance, PATTERNS.ATTENDANCE_TODAY, user.sub) };
+    return {
+      data: await rpcCall<AttendanceView | null>(
+        this.attendance,
+        PATTERNS.ATTENDANCE_TODAY,
+        user.sub,
+      ),
+    };
   }
 
   @Get('me')
   mine(@CurrentUser() user: JwtPayload, @Query() query: MyAttendanceQueryDto) {
-    return rpcCall<Paginated<AttendanceView>>(this.attendance, PATTERNS.ATTENDANCE_FIND_ALL, {
-      ...query,
-      employeeId: user.sub,
-    });
+    return rpcCall<Paginated<AttendanceView>>(
+      this.attendance,
+      PATTERNS.ATTENDANCE_FIND_ALL,
+      {
+        ...query,
+        employeeId: user.sub,
+      },
+    );
   }
 
   /** Attendance report for admin HRD (view only), joined with employee data from the employee service. */
   @Get()
   @Roles(Role.ADMIN)
   async findAll(@Query() query: ListAttendanceQueryDto) {
-    const page = await rpcCall<Paginated<AttendanceView>>(this.attendance, PATTERNS.ATTENDANCE_FIND_ALL, query);
+    const page = await rpcCall<Paginated<AttendanceView>>(
+      this.attendance,
+      PATTERNS.ATTENDANCE_FIND_ALL,
+      query,
+    );
     return { ...page, data: await withEmployees(this.employees, page.data) };
   }
 
@@ -121,21 +173,56 @@ export class AttendanceController {
   @Get('export')
   @Roles(Role.ADMIN)
   @ApiProduces('text/csv')
-  async export(@Query() query: ExportAttendanceQueryDto, @Res({ passthrough: true }) res: Response) {
-    const page = await rpcCall<Paginated<AttendanceView>>(this.attendance, PATTERNS.ATTENDANCE_FIND_ALL, {
-      ...query,
-      page: 1,
-      limit: EXPORT_LIMIT,
-    });
+  async export(
+    @Query() query: ExportAttendanceQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const page = await rpcCall<Paginated<AttendanceView>>(
+      this.attendance,
+      PATTERNS.ATTENDANCE_FIND_ALL,
+      {
+        ...query,
+        page: 1,
+        limit: EXPORT_LIMIT,
+      },
+    );
     const rows = await withEmployees(this.employees, page.data);
-    const range = [query.dateFrom, query.dateTo].filter(Boolean).join('_to_') || 'all';
+    const range =
+      [query.dateFrom, query.dateTo].filter(Boolean).join('_to_') || 'all';
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="attendance-report-${range}.csv"`);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="attendance-report-${range}.csv"`,
+    );
     return attendanceCsv(rows);
   }
 
+  /** An attendance photo; employees can open their own, admin HRD can open any. */
+  @Get('photos/:file')
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  photo(
+    @CurrentUser() user: JwtPayload,
+    @Param('file') file: string,
+    @Res() res: Response,
+  ) {
+    const owner = PHOTO_NAME.exec(file)?.[1];
+    if (!owner) throw new NotFoundException('Photo not found');
+    if (user.role !== Role.ADMIN && Number(owner) !== user.sub) {
+      throw new ForbiddenException('You can only view your own photos');
+    }
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(join(UPLOAD_DIR, file), (err) => {
+      if (err && !res.headersSent)
+        res.status(404).json({ statusCode: 404, message: 'Photo not found' });
+    });
+  }
+
   /** Deletes the stored photo when the service rejects the request, so no orphan files are left. */
-  private async withPhoto<T>(file: Express.Multer.File | undefined, send: (photo: string) => Promise<T>): Promise<T> {
+  private async withPhoto<T>(
+    file: Express.Multer.File | undefined,
+    send: (photo: string) => Promise<T>,
+  ): Promise<T> {
     if (!file) throw new BadRequestException('photo is required');
     try {
       return await send(file.filename);

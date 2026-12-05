@@ -32,16 +32,26 @@ import { CurrentUser, Roles } from './security';
 @Roles(Role.ADMIN)
 @Controller('employees')
 export class EmployeesController {
-  constructor(@Inject(SERVICES.EMPLOYEE) private readonly employees: ClientProxy) {}
+  constructor(
+    @Inject(SERVICES.EMPLOYEE) private readonly employees: ClientProxy,
+  ) {}
 
   @Get()
   findAll(@Query() query: ListEmployeesQueryDto) {
-    return rpcCall<Paginated<EmployeeView>>(this.employees, PATTERNS.EMPLOYEE_FIND_ALL, query);
+    return rpcCall<Paginated<EmployeeView>>(
+      this.employees,
+      PATTERNS.EMPLOYEE_FIND_ALL,
+      query,
+    );
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_FIND_ONE, id);
+    return rpcCall<EmployeeView>(
+      this.employees,
+      PATTERNS.EMPLOYEE_FIND_ONE,
+      id,
+    );
   }
 
   @Post()
@@ -50,16 +60,36 @@ export class EmployeesController {
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEmployeeDto, @CurrentUser() user: JwtPayload) {
-    if (id === user.sub && (dto.isActive === false || (dto.role && dto.role !== Role.ADMIN))) {
-      throw new BadRequestException('You cannot deactivate or demote your own account');
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateEmployeeDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    if (
+      id === user.sub &&
+      (dto.isActive === false || (dto.role && dto.role !== Role.ADMIN))
+    ) {
+      throw new BadRequestException(
+        'You cannot deactivate or demote your own account',
+      );
     }
-    return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_UPDATE, { id, dto });
+    return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_UPDATE, {
+      id,
+      dto,
+    });
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: JwtPayload) {
-    if (id === user.sub) throw new BadRequestException('You cannot delete your own account');
-    return rpcCall<{ id: number }>(this.employees, PATTERNS.EMPLOYEE_REMOVE, id);
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    if (id === user.sub)
+      throw new BadRequestException('You cannot delete your own account');
+    return rpcCall<{ id: number }>(
+      this.employees,
+      PATTERNS.EMPLOYEE_REMOVE,
+      id,
+    );
   }
 }

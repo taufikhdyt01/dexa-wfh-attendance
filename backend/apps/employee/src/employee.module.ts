@@ -9,7 +9,11 @@ import { CreateEmployees1764900000000 } from './migrations/1764900000000-CreateE
 @Module({
   imports: [
     TypeOrmModule.forRoot(
-      mysqlOptions(env('EMPLOYEE_DB_NAME', 'employee_db'), [Employee], [CreateEmployees1764900000000]),
+      mysqlOptions(
+        env('EMPLOYEE_DB_NAME', 'employee_db'),
+        [Employee],
+        [CreateEmployees1764900000000],
+      ),
     ),
     TypeOrmModule.forFeature([Employee]),
   ],

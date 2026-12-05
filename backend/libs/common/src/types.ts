@@ -1,7 +1,45 @@
-import { Role } from './constants';
+import { LeaveType, RequestStatus, Role } from './constants';
 
 /** Dates arrive as ISO strings once they cross the TCP transport. */
 type Timestamp = Date | string;
+
+/** Where the browser said the employee was; accuracy is the radius in metres. */
+export interface GeoLocation {
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+}
+
+interface ReviewFields {
+  status: RequestStatus;
+  reviewedBy: number | null;
+  reviewedAt: Timestamp | null;
+  reviewNote: string | null;
+  createdAt: Timestamp;
+}
+
+export interface LeaveRequestView extends ReviewFields {
+  id: number;
+  employeeId: number;
+  type: LeaveType;
+  /** YYYY-MM-DD, inclusive */
+  startDate: string;
+  /** YYYY-MM-DD, inclusive */
+  endDate: string;
+  reason: string;
+  employee?: EmployeeSummary | null;
+}
+
+export interface CorrectionView extends ReviewFields {
+  id: number;
+  attendanceId: number;
+  employeeId: number;
+  attendanceDate: string;
+  clockInAt: Timestamp;
+  requestedClockOutAt: Timestamp;
+  reason: string;
+  employee?: EmployeeSummary | null;
+}
 
 export interface EmployeeView {
   id: number;
@@ -17,7 +55,10 @@ export interface EmployeeView {
   updatedAt: Timestamp;
 }
 
-export type EmployeeSummary = Pick<EmployeeView, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'>;
+export type EmployeeSummary = Pick<
+  EmployeeView,
+  'id' | 'employeeCode' | 'fullName' | 'department' | 'position'
+>;
 
 export interface BreakView {
   id: number;
@@ -35,6 +76,8 @@ export interface AttendanceView {
   clockOutPhoto: string | null;
   notes: string | null;
   isLate: boolean;
+  clockInLocation: GeoLocation | null;
+  clockOutLocation: GeoLocation | null;
   breaks: BreakView[];
   /** Minutes spent on breaks (an open break counts until now). */
   breakMinutes: number;

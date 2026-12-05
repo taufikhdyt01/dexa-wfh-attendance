@@ -1,5 +1,14 @@
 import { TimestampedEntity } from '@app/common';
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
 @Entity('attendances')
 @Unique('uq_attendances_employee_date', ['employeeId', 'attendanceDate'])
@@ -26,17 +35,70 @@ export class Attendance extends TimestampedEntity {
   @Column({ name: 'is_late', default: false })
   isLate!: boolean;
 
-  @Column({ name: 'clock_out_at', type: 'datetime', precision: 3, nullable: true })
+  @Column({
+    name: 'clock_out_at',
+    type: 'datetime',
+    precision: 3,
+    nullable: true,
+  })
   clockOutAt!: Date | null;
 
-  @Column({ name: 'clock_out_photo', type: 'varchar', length: 255, nullable: true })
+  @Column({
+    name: 'clock_out_photo',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   clockOutPhoto!: string | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   notes!: string | null;
 
+  @Column(coordinate('clock_in_latitude'))
+  clockInLatitude!: number | null;
+
+  @Column(coordinate('clock_in_longitude'))
+  clockInLongitude!: number | null;
+
+  @Column({
+    name: 'clock_in_accuracy',
+    type: 'int',
+    unsigned: true,
+    nullable: true,
+  })
+  clockInAccuracy!: number | null;
+
+  @Column(coordinate('clock_out_latitude'))
+  clockOutLatitude!: number | null;
+
+  @Column(coordinate('clock_out_longitude'))
+  clockOutLongitude!: number | null;
+
+  @Column({
+    name: 'clock_out_accuracy',
+    type: 'int',
+    unsigned: true,
+    nullable: true,
+  })
+  clockOutAccuracy!: number | null;
+
   @OneToMany(() => AttendanceBreak, (b) => b.attendance)
   breaks!: AttendanceBreak[];
+}
+
+/** DECIMAL(9,6) column; mysql2 returns DECIMAL as a string, so convert it back to a number. */
+function coordinate(name: string) {
+  return {
+    name,
+    type: 'decimal' as const,
+    precision: 9,
+    scale: 6,
+    nullable: true,
+    transformer: {
+      to: (v: number | null | undefined) => v,
+      from: (v: string | null) => (v === null ? null : Number(v)),
+    },
+  };
 }
 
 @Entity('attendance_breaks')
