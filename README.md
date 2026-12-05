@@ -48,6 +48,8 @@ Fullstack technical test. A small Human Resource Information System where employ
 | ![Admin dashboard](docs/screenshots/06-admin-dashboard.png) | ![Approvals](docs/screenshots/08-approvals.png) |
 | **Attendance report** | **Work schedule and holidays** |
 | ![Attendance report](docs/screenshots/07-attendance-report.png) | ![Work schedule](docs/screenshots/09-work-schedule.png) |
+| **Dark mode, Indonesian: admin dashboard** | **Dark mode, Indonesian: calendar** |
+| ![Dark mode in Indonesian](docs/screenshots/11-dark-mode-indonesian.png) | ![Calendar in dark mode and Indonesian](docs/screenshots/12-calendar-dark-indonesian.png) |
 
 More in [docs/screenshots](docs/screenshots).
 
