@@ -9,7 +9,6 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': gateway,
-      '/uploads': gateway,
     },
   },
 })

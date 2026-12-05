@@ -8,7 +8,13 @@ const HEIGHT = 140
 export function AttendanceTrend({ trend, total }: { trend: AdminDashboard['trend']; total: number }) {
   const max = Math.max(total, ...trend.map((d) => d.present), 1)
   return (
-    <Flex gap={12} align="flex-end" style={{ height: HEIGHT + 44 }} role="img" aria-label="Attendance over the last 7 days">
+    <Flex
+      gap={12}
+      align="flex-end"
+      style={{ height: HEIGHT + 44 }}
+      role="img"
+      aria-label="Attendance over the last 7 days"
+    >
       {trend.map((d) => {
         const onTime = d.present - d.late
         return (
@@ -28,7 +34,9 @@ export function AttendanceTrend({ trend, total }: { trend: AdminDashboard['trend
                   maxWidth: 40,
                   height: HEIGHT,
                   borderRadius: 6,
-                  background: d.isWorkday ? '#eef2ff' : 'repeating-linear-gradient(45deg,#f5f5f5,#f5f5f5 4px,#fafafa 4px,#fafafa 8px)',
+                  background: d.isWorkday
+                    ? '#eef2ff'
+                    : 'repeating-linear-gradient(45deg,#f5f5f5,#f5f5f5 4px,#fafafa 4px,#fafafa 8px)',
                   overflow: 'hidden',
                 }}
               >

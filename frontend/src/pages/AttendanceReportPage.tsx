@@ -112,7 +112,7 @@ export function AttendanceReportPage() {
 function EmployeeCalendar({ employee }: { employee: Employee }) {
   const [month, setMonth] = useState(dayjs())
   const records = useMonthAttendance(month, employee.id)
-  const { ctx, loading } = useCalendarContext(month, employee.createdAt)
+  const { ctx, loading } = useCalendarContext(month, employee.createdAt, employee.id)
   return (
     <Flex vertical gap={16} style={{ padding: '0 16px 16px' }}>
       <MonthSummaryCard

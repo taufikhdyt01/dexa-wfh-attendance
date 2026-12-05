@@ -1,12 +1,20 @@
-import { ArrowRightOutlined, CoffeeOutlined, ClockCircleOutlined, LoginOutlined, TeamOutlined, WarningOutlined } from '@ant-design/icons'
+import {
+  SolutionOutlined,
+  ArrowRightOutlined,
+  CoffeeOutlined,
+  ClockCircleOutlined,
+  LoginOutlined,
+  TeamOutlined,
+  WarningOutlined,
+} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Avatar, Card, Col, Flex, Row, Statistic, Tag, Typography } from 'antd'
+import { Alert, Avatar, Button, Card, Col, Flex, Row, Statistic, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useCalendarContext, useMonthAttendance } from '../api/queries'
 import { useAuth } from '../auth/AuthContext'
-import { summarizeMonth } from '../components/attendance-status'
+import { LEAVE_TYPE, summarizeMonth } from '../components/attendance-status'
 import { AttendanceTrend } from '../components/AttendanceTrend'
 import { formatDate, formatMinutes, formatTime } from '../components/format'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
@@ -50,7 +58,11 @@ function MyOverview() {
           <TimeClockCard />
         </Col>
         <Col xs={24} xl={10}>
-          <MonthSummaryCard title={`This month · ${month.format('MMMM')}`} summary={summary} loading={records.isPending || loading} />
+          <MonthSummaryCard
+            title={`This month · ${month.format('MMMM')}`}
+            summary={summary}
+            loading={records.isPending || loading}
+          />
         </Col>
       </Row>
       <Card
@@ -68,7 +80,7 @@ function MyOverview() {
           rowKey={(r) => r.id}
           title={(r) => formatDate(r.attendanceDate)}
           description={(r) =>
-            `${formatTime(r.clockInAt)} – ${r.clockOutAt ? formatTime(r.clockOutAt) : r.attendanceDate === dayjs().format("YYYY-MM-DD") ? "in progress" : "no clock-out"} · break ${formatMinutes(r.breakMinutes)}`
+            `${formatTime(r.clockInAt)} – ${r.clockOutAt ? formatTime(r.clockOutAt) : r.attendanceDate === dayjs().format('YYYY-MM-DD') ? 'in progress' : 'no clock-out'} · break ${formatMinutes(r.breakMinutes)}`
           }
           extra={(r) => (
             <Flex gap={8} align="center">
@@ -91,10 +103,26 @@ function TeamOverview() {
     { title: 'On break', value: d?.onBreak, icon: <CoffeeOutlined />, color: '#d97706' },
     { title: 'Late', value: d?.late, icon: <WarningOutlined />, color: '#dc2626' },
     { title: 'Not clocked in', value: d?.notClockedIn.length, icon: <ClockCircleOutlined />, color: '#64748b' },
+    { title: 'On leave', value: d?.onLeave.length, icon: <SolutionOutlined />, color: '#0891b2' },
   ]
 
   return (
     <>
+      {d && d.pendingLeaves + d.pendingCorrections > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`${d.pendingLeaves + d.pendingCorrections} request(s) waiting for your review`}
+          description={`${d.pendingLeaves} leave, ${d.pendingCorrections} clock-out correction`}
+          action={
+            <Link to="/admin/approvals">
+              <Button size="small" type="primary">
+                Review
+              </Button>
+            </Link>
+          }
+        />
+      )}
       {d && !d.isWorkday && (
         <Alert
           type="info"
@@ -105,7 +133,7 @@ function TeamOverview() {
       )}
       <Row gutter={[16, 16]}>
         {stats.map((s) => (
-          <Col key={s.title} xs={12} md={8} xl={24 / 5} style={{ flex: '1 1 0' }}>
+          <Col key={s.title} xs={12} md={8} xl={4}>
             <Card loading={dashboard.isPending} style={{ height: '100%' }}>
               <Flex align="center" gap={16}>
                 <Avatar size={44} icon={s.icon} style={{ background: `${s.color}1a`, color: s.color }} />
@@ -143,6 +171,20 @@ function TeamOverview() {
               title={(e) => e.fullName}
               description={(e) => `${e.employeeCode} · ${e.department}`}
             />
+            {!!d?.onLeave.length && (
+              <>
+                <Typography.Title level={5} style={{ marginTop: 16 }}>
+                  On leave today
+                </Typography.Title>
+                <SimpleList
+                  items={d.onLeave}
+                  empty=""
+                  rowKey={(l) => l.id}
+                  title={(l) => l.employee?.fullName ?? 'Unknown employee'}
+                  description={(l) => `${LEAVE_TYPE[l.type]} until ${dayjs(l.endDate).format('D MMM')}`}
+                />
+              </>
+            )}
           </Card>
         </Col>
         <Col xs={24} lg={14}>
@@ -159,7 +201,7 @@ function TeamOverview() {
               items={d?.today}
               empty="No one has clocked in yet"
               rowKey={(r) => r.id}
-              title={(r) => r.employee?.fullName ?? "Unknown employee"}
+              title={(r) => r.employee?.fullName ?? 'Unknown employee'}
               description={(r) => (
                 <>
                   In {formatTime(r.clockInAt)} {r.isLate && <Tag color="error">Late</Tag>}

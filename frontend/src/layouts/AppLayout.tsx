@@ -1,16 +1,20 @@
 import {
+  AuditOutlined,
   CalendarOutlined,
   DashboardOutlined,
   FileSearchOutlined,
   LogoutOutlined,
   MenuOutlined,
   ScheduleOutlined,
+  SolutionOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Dropdown, Flex, Grid, Layout, Menu, Spin, Tag, Typography, type MenuProps } from 'antd'
+import { useQuery } from '@tanstack/react-query'
+import { Avatar, Badge, Button, Dropdown, Flex, Grid, Layout, Menu, Spin, Tag, Typography, type MenuProps } from 'antd'
 import { Suspense, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 
 const { Header, Sider, Content } = Layout
@@ -40,13 +44,23 @@ export function AppLayout() {
   const screens = Grid.useBreakpoint()
   const isAdmin = user?.role === 'ADMIN'
   const [collapsed, setCollapsed] = useState(false)
+  const dashboard = useQuery({
+    queryKey: ['dashboard', 'admin'],
+    queryFn: api.adminDashboard,
+    enabled: isAdmin,
+    refetchInterval: 60_000,
+  })
+  const pending = (dashboard.data?.pendingLeaves ?? 0) + (dashboard.data?.pendingCorrections ?? 0)
 
   const items: MenuProps['items'] = [
     { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
     {
       type: 'group',
       label: 'Attendance',
-      children: [{ key: '/attendance', icon: <CalendarOutlined />, label: 'My Attendance' }],
+      children: [
+        { key: '/attendance', icon: <CalendarOutlined />, label: 'My Attendance' },
+        { key: '/requests', icon: <SolutionOutlined />, label: 'My Requests' },
+      ],
     },
     ...(isAdmin
       ? [
@@ -56,6 +70,15 @@ export function AppLayout() {
             children: [
               { key: '/admin/employees', icon: <TeamOutlined />, label: 'Employees' },
               { key: '/admin/attendance', icon: <FileSearchOutlined />, label: 'Attendance Report' },
+              {
+                key: '/admin/approvals',
+                icon: <AuditOutlined />,
+                label: (
+                  <Flex justify="space-between" align="center">
+                    Approvals <Badge count={pending} size="small" />
+                  </Flex>
+                ),
+              },
               { key: '/admin/work-schedule', icon: <ScheduleOutlined />, label: 'Work Schedule' },
             ],
           },

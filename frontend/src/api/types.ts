@@ -16,6 +16,48 @@ export interface Employee {
 
 export type EmployeeSummary = Pick<Employee, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'>
 
+export interface GeoLocation {
+  latitude: number
+  longitude: number
+  /** metres */
+  accuracy: number | null
+}
+
+export type LeaveType = 'ANNUAL' | 'SICK' | 'PERMISSION'
+export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+
+interface Reviewable {
+  id: number
+  employeeId: number
+  reason: string
+  status: RequestStatus
+  reviewedBy: number | null
+  reviewedAt: string | null
+  reviewNote: string | null
+  createdAt: string
+  employee?: EmployeeSummary | null
+}
+
+export interface LeaveRequest extends Reviewable {
+  type: LeaveType
+  startDate: string
+  endDate: string
+}
+
+export interface Correction extends Reviewable {
+  attendanceId: number
+  attendanceDate: string
+  clockInAt: string
+  requestedClockOutAt: string
+}
+
+export interface RequestFilter extends DateRange {
+  page: number
+  limit: number
+  status?: RequestStatus
+  employeeId?: number
+}
+
 export interface AttendanceBreak {
   id: number
   startedAt: string
@@ -32,6 +74,8 @@ export interface Attendance {
   clockOutPhoto: string | null
   notes: string | null
   isLate: boolean
+  clockInLocation: GeoLocation | null
+  clockOutLocation: GeoLocation | null
   breaks: AttendanceBreak[]
   breakMinutes: number
   workMinutes: number | null
@@ -92,6 +136,9 @@ export interface AdminDashboard {
   clockedOut: number
   late: number
   notClockedIn: EmployeeSummary[]
+  onLeave: LeaveRequest[]
+  pendingLeaves: number
+  pendingCorrections: number
   today: Attendance[]
   trend: { date: string; isWorkday: boolean; present: number; late: number }[]
 }

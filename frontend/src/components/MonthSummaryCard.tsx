@@ -3,10 +3,19 @@ import type { MonthSummary } from './attendance-status'
 import { formatMinutes } from './format'
 
 /** Monthly attendance figures: present, late, absent, total work time and average clock-in. */
-export function MonthSummaryCard({ title, summary, loading }: { title: string; summary: MonthSummary; loading?: boolean }) {
+export function MonthSummaryCard({
+  title,
+  summary,
+  loading,
+}: {
+  title: string
+  summary: MonthSummary
+  loading?: boolean
+}) {
   const items = [
     { title: 'Present', value: summary.present, suffix: 'day' },
     { title: 'Late', value: summary.late, suffix: 'day', color: summary.late ? '#dc2626' : undefined },
+    { title: 'On leave', value: summary.leave, suffix: 'day' },
     { title: 'Absent', value: summary.absent, suffix: 'day', color: summary.absent ? '#dc2626' : undefined },
     { title: 'Work time', value: formatMinutes(summary.workMinutes) },
     { title: 'Avg. clock in', value: summary.averageClockIn ?? '-' },

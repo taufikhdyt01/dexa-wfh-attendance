@@ -1,7 +1,18 @@
+import { EnvironmentOutlined } from '@ant-design/icons'
 import { Descriptions, Flex, Tag, Timeline, Typography } from 'antd'
-import type { Attendance } from '../api/types'
+import type { Attendance, GeoLocation } from '../api/types'
 import { formatMinutes, formatTime } from './format'
 import { PhotoPreview } from './PhotoPreview'
+import { mapUrl } from './useGeolocation'
+
+function LocationLink({ location }: { location: GeoLocation | null }) {
+  if (!location) return <Typography.Text type="secondary">Not shared</Typography.Text>
+  return (
+    <a href={mapUrl(location)} target="_blank" rel="noreferrer">
+      <EnvironmentOutlined /> View on map{location.accuracy !== null && ` (±${location.accuracy} m)`}
+    </a>
+  )
+}
 
 /** Everything recorded for one attendance day: times, breaks, totals, photos and notes. */
 export function AttendanceDetail({ record }: { record: Attendance }) {
@@ -11,10 +22,18 @@ export function AttendanceDetail({ record }: { record: Attendance }) {
         <Descriptions.Item label="Clock in">
           {formatTime(record.clockInAt)} {record.isLate && <Tag color="error">Late</Tag>}
         </Descriptions.Item>
-        <Descriptions.Item label="Clock out">{record.clockOutAt ? formatTime(record.clockOutAt) : 'Not yet'}</Descriptions.Item>
+        <Descriptions.Item label="Clock out">
+          {record.clockOutAt ? formatTime(record.clockOutAt) : 'Not yet'}
+        </Descriptions.Item>
         <Descriptions.Item label="Total break">{formatMinutes(record.breakMinutes)}</Descriptions.Item>
         <Descriptions.Item label="Work time">{formatMinutes(record.workMinutes)}</Descriptions.Item>
         <Descriptions.Item label="Notes">{record.notes || '-'}</Descriptions.Item>
+        <Descriptions.Item label="Clock-in location">
+          <LocationLink location={record.clockInLocation} />
+        </Descriptions.Item>
+        <Descriptions.Item label="Clock-out location">
+          <LocationLink location={record.clockOutLocation} />
+        </Descriptions.Item>
       </Descriptions>
 
       <div>

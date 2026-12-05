@@ -42,10 +42,7 @@ const DAYS = [
 export function WorkSchedulePage() {
   return (
     <>
-      <PageHeader
-        title="Work schedule"
-        subtitle="Working hours and holidays used for late and absence tracking"
-      />
+      <PageHeader title="Work schedule" subtitle="Working hours and holidays used for late and absence tracking" />
       <Row gutter={[24, 24]}>
         <Col xs={24} xl={9}>
           <ScheduleForm />
@@ -69,8 +66,7 @@ function ScheduleForm() {
   const queryClient = useQueryClient()
   const schedule = useSchedule()
   const save = useMutation({
-    mutationFn: (v: ScheduleFormValues) =>
-      api.updateSchedule({ ...v, workStartTime: v.workStartTime.format('HH:mm') }),
+    mutationFn: (v: ScheduleFormValues) => api.updateSchedule({ ...v, workStartTime: v.workStartTime.format('HH:mm') }),
     onSuccess: (data: WorkSchedule) => {
       queryClient.setQueryData(['schedule'], data)
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
@@ -182,7 +178,12 @@ function HolidayList() {
             render: (_, h) => (
               <Flex gap={4}>
                 <Tooltip title="Edit">
-                  <Button type="text" icon={<EditOutlined />} aria-label={`Edit ${h.name}`} onClick={() => setEditing(h)} />
+                  <Button
+                    type="text"
+                    icon={<EditOutlined />}
+                    aria-label={`Edit ${h.name}`}
+                    onClick={() => setEditing(h)}
+                  />
                 </Tooltip>
                 <Popconfirm
                   title="Remove holiday"
@@ -199,17 +200,21 @@ function HolidayList() {
         ]}
       />
       {editing && (
-        <HolidayModal
-          holiday={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={refresh}
-        />
+        <HolidayModal holiday={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={refresh} />
       )}
     </Card>
   )
 }
 
-function HolidayModal({ holiday, onClose, onSaved }: { holiday: Holiday | null; onClose: () => void; onSaved: () => void }) {
+function HolidayModal({
+  holiday,
+  onClose,
+  onSaved,
+}: {
+  holiday: Holiday | null
+  onClose: () => void
+  onSaved: () => void
+}) {
   const { message } = App.useApp()
   const [form] = Form.useForm<{ date: Dayjs; name: string }>()
   const save = useMutation({

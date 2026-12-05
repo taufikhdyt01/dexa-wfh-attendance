@@ -51,6 +51,7 @@ export function MyAttendancePage() {
               records={records.data}
               ctx={ctx}
               loading={records.isFetching || loading}
+              allowCorrection
             />
           </Card>
         </Flex>

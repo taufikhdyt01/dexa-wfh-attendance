@@ -4,10 +4,15 @@ import type {
   Attendance,
   AttendanceFilter,
   DateRange,
+  Correction,
   Employee,
   EmployeeInput,
+  GeoLocation,
   Holiday,
+  LeaveRequest,
+  LeaveType,
   Paginated,
+  RequestFilter,
   Role,
   WorkSchedule,
 } from './types'
@@ -40,7 +45,14 @@ export function errorMessage(error: unknown): string {
   return 'Something went wrong, please try again'
 }
 
-export const photoUrl = (file: string) => `/uploads/${file}`
+/** Photos need the bearer token, so they are fetched as blobs and shown through object URLs. */
+export const fetchPhoto = (file: string) =>
+  http.get<Blob>(`/attendance/photos/${file}`, { responseType: 'blob' }).then((res) => res.data)
+
+const withLocation = (location: GeoLocation | null) =>
+  location
+    ? { latitude: location.latitude, longitude: location.longitude, accuracy: location.accuracy ?? undefined }
+    : {}
 
 const data = <T>(promise: Promise<{ data: T }>) => promise.then((res) => res.data)
 
@@ -69,9 +81,12 @@ export const api = {
   deleteEmployee: (id: number) => data(http.delete<{ id: number }>(`/employees/${id}`)),
 
   today: () => data(http.get<{ data: Attendance | null }>('/attendance/today')).then((res) => res.data),
-  clockIn: (photo: File, notes?: string) =>
-    data(http.postForm<Attendance>('/attendance/clock-in', { photo, ...(notes && { notes }) })),
-  clockOut: (photo: File) => data(http.postForm<Attendance>('/attendance/clock-out', { photo })),
+  clockIn: (photo: File, location: GeoLocation | null, notes?: string) =>
+    data(
+      http.postForm<Attendance>('/attendance/clock-in', { photo, ...withLocation(location), ...(notes && { notes }) }),
+    ),
+  clockOut: (photo: File, location: GeoLocation | null) =>
+    data(http.postForm<Attendance>('/attendance/clock-out', { photo, ...withLocation(location) })),
   startBreak: () => data(http.post<Attendance>('/attendance/breaks/start')),
   endBreak: () => data(http.post<Attendance>('/attendance/breaks/end')),
   myAttendance: (params: Omit<AttendanceFilter, 'employeeId'>) =>
@@ -89,4 +104,23 @@ export const api = {
   updateHoliday: (id: number, input: Omit<Holiday, 'id'>) =>
     data(http.patch<Holiday>(`/work-schedule/holidays/${id}`, input)),
   deleteHoliday: (id: number) => data(http.delete(`/work-schedule/holidays/${id}`)),
+
+  myLeaves: (params: Omit<RequestFilter, 'employeeId'>) =>
+    data(http.get<Paginated<LeaveRequest>>('/leave-requests/me', { params })),
+  allLeaves: (params: RequestFilter) => data(http.get<Paginated<LeaveRequest>>('/leave-requests', { params })),
+  createLeave: (input: { type: LeaveType; startDate: string; endDate: string; reason: string }) =>
+    data(http.post<LeaveRequest>('/leave-requests', input)),
+  cancelLeave: (id: number) => data(http.patch<LeaveRequest>(`/leave-requests/${id}/cancel`)),
+  reviewLeave: (id: number, status: 'APPROVED' | 'REJECTED', note?: string) =>
+    data(http.patch<LeaveRequest>(`/leave-requests/${id}/review`, { status, note })),
+
+  myCorrections: (params: Omit<RequestFilter, 'employeeId'>) =>
+    data(http.get<Paginated<Correction>>('/attendance-corrections/me', { params })),
+  allCorrections: (params: RequestFilter) =>
+    data(http.get<Paginated<Correction>>('/attendance-corrections', { params })),
+  createCorrection: (input: { attendanceId: number; clockOutAt: string; reason: string }) =>
+    data(http.post<Correction>('/attendance-corrections', input)),
+  cancelCorrection: (id: number) => data(http.patch<Correction>(`/attendance-corrections/${id}/cancel`)),
+  reviewCorrection: (id: number, status: 'APPROVED' | 'REJECTED', note?: string) =>
+    data(http.patch<Correction>(`/attendance-corrections/${id}/review`, { status, note })),
 }

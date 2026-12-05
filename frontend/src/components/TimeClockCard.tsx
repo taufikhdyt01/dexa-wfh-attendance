@@ -1,13 +1,29 @@
 import {
   CheckCircleTwoTone,
   CoffeeOutlined,
+  EnvironmentOutlined,
   InfoCircleOutlined,
   LoginOutlined,
   LogoutOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Col, Divider, Flex, Form, Input, Modal, Row, Skeleton, Statistic, Tag, Typography } from 'antd'
+import {
+  App,
+  Button,
+  Card,
+  Col,
+  Divider,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Skeleton,
+  Statistic,
+  Tag,
+  Typography,
+} from 'antd'
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import { useSchedule } from '../api/queries'
@@ -15,6 +31,7 @@ import { CameraCapture } from './CameraCapture'
 import { formatMinutes, formatTime, liveDurations } from './format'
 import { LiveClock, useNow } from './LiveClock'
 import { PhotoPreview } from './PhotoPreview'
+import { useGeolocation } from './useGeolocation'
 
 type Status = 'idle' | 'working' | 'break' | 'done'
 
@@ -35,6 +52,7 @@ export function TimeClockCard() {
   const [photoAction, setPhotoAction] = useState<'clock-in' | 'clock-out' | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [notes, setNotes] = useState('')
+  const geo = useGeolocation(!!photoAction)
 
   const record = today.data
   const live = record ? liveDurations(record, now) : null
@@ -53,7 +71,10 @@ export function TimeClockCard() {
   }
 
   const submitPhoto = useMutation({
-    mutationFn: () => (photoAction === 'clock-in' ? api.clockIn(photo!, notes.trim()) : api.clockOut(photo!)),
+    mutationFn: () => {
+      const location = geo.status === 'ready' ? geo.location : null
+      return photoAction === 'clock-in' ? api.clockIn(photo!, location, notes.trim()) : api.clockOut(photo!, location)
+    },
     onSuccess: () => {
       done(photoAction === 'clock-in' ? 'Clocked in. Have a productive day!' : 'Clocked out. Great work today!')
       closeModal()
@@ -68,7 +89,11 @@ export function TimeClockCard() {
   })
 
   return (
-    <Card title="Time clock" extra={<Tag color={STATUS[status].color}>{STATUS[status].label}</Tag>} style={{ height: '100%' }}>
+    <Card
+      title="Time clock"
+      extra={<Tag color={STATUS[status].color}>{STATUS[status].label}</Tag>}
+      style={{ height: '100%' }}
+    >
       <Flex justify="space-between" align="flex-end" wrap gap={16}>
         <LiveClock />
         {schedule.data && (
@@ -114,7 +139,13 @@ export function TimeClockCard() {
 
           <div style={{ marginTop: 20 }}>
             {status === 'idle' && (
-              <Button type="primary" size="large" block icon={<LoginOutlined />} onClick={() => setPhotoAction('clock-in')}>
+              <Button
+                type="primary"
+                size="large"
+                block
+                icon={<LoginOutlined />}
+                onClick={() => setPhotoAction('clock-in')}
+              >
                 Clock in
               </Button>
             )}
@@ -160,6 +191,13 @@ export function TimeClockCard() {
             extra={status === 'break' ? 'Your current break will end automatically.' : undefined}
           >
             <CameraCapture value={photo} onChange={setPhoto} />
+          </Form.Item>
+          <Form.Item label="Location (optional)">
+            <Typography.Text type={geo.status === 'ready' ? 'success' : 'secondary'}>
+              <EnvironmentOutlined /> {geo.status === 'locating' && 'Getting your location…'}
+              {geo.status === 'ready' && `Location captured (±${geo.location.accuracy ?? '?'} m)`}
+              {geo.status === 'unavailable' && `${geo.reason}. You can still continue.`}
+            </Typography.Text>
           </Form.Item>
           {photoAction === 'clock-in' && (
             <Form.Item label="Notes (optional)">

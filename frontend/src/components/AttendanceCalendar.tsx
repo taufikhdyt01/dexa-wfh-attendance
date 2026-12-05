@@ -1,10 +1,11 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
-import { Badge, Button, Calendar, Drawer, Flex, Spin, Tag, Typography } from 'antd'
+import { Alert, Badge, Button, Calendar, Drawer, Flex, Spin, Tag, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import type { Attendance } from '../api/types'
 import { AttendanceDetail } from './AttendanceDetail'
-import { DAY_KIND, dayKind, type CalendarContext, type DayKind } from './attendance-status'
+import { CorrectionModal } from './CorrectionModal'
+import { DAY_KIND, dayKind, LEAVE_TYPE, type CalendarContext, type DayKind } from './attendance-status'
 import { formatDate, formatTime } from './format'
 
 const BADGE: Partial<Record<DayKind, 'success' | 'processing' | 'warning' | 'error' | 'default'>> = {
@@ -15,15 +16,15 @@ const BADGE: Partial<Record<DayKind, 'success' | 'processing' | 'warning' | 'err
   pending: 'default',
 }
 
-const LEGEND: DayKind[] = ['present', 'working', 'incomplete', 'absent', 'holiday', 'off']
+const LEGEND: DayKind[] = ['present', 'working', 'incomplete', 'absent', 'leave', 'holiday', 'off']
 const small = { fontSize: 12 }
 
 /** Marker for one kind of day, shared by calendar cells and the legend. */
 function KindMarker({ kind, label }: { kind: DayKind; label?: string }) {
-  if (kind === 'holiday') {
+  if (kind === 'holiday' || kind === 'leave') {
     return (
-      <Tag color="purple" style={{ marginInlineEnd: 0, whiteSpace: 'normal', width: 'fit-content' }}>
-        {label ?? DAY_KIND.holiday.label}
+      <Tag color={DAY_KIND[kind].color} style={{ marginInlineEnd: 0, whiteSpace: 'normal', width: 'fit-content' }}>
+        {label ?? DAY_KIND[kind].label}
       </Tag>
     )
   }
@@ -45,7 +46,10 @@ function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx
           {formatTime(record.clockInAt)} – {record.clockOutAt ? formatTime(record.clockOutAt) : '…'}
         </Typography.Text>
       )}
-      <KindMarker kind={dayKind(date, record, ctx)} label={ctx.holidays.get(date)} />
+      <KindMarker
+        kind={dayKind(date, record, ctx)}
+        label={ctx.holidays.get(date) ?? (ctx.leaves.has(date) ? LEAVE_TYPE[ctx.leaves.get(date)!.type] : undefined)}
+      />
       {record?.isLate && (
         <Tag color="error" style={{ marginInlineEnd: 0, width: 'fit-content' }}>
           Late
@@ -59,7 +63,11 @@ function MonthHeader({ month, onMonthChange }: { month: Dayjs; onMonthChange: (m
   return (
     <Flex justify="space-between" align="center" wrap gap={12} style={{ paddingBottom: 12 }}>
       <Flex align="center" gap={8}>
-        <Button icon={<LeftOutlined />} aria-label="Previous month" onClick={() => onMonthChange(month.subtract(1, 'month'))} />
+        <Button
+          icon={<LeftOutlined />}
+          aria-label="Previous month"
+          onClick={() => onMonthChange(month.subtract(1, 'month'))}
+        />
         <Typography.Title level={4} style={{ margin: 0, minWidth: 170, textAlign: 'center' }}>
           {month.format('MMMM YYYY')}
         </Typography.Title>
@@ -81,10 +89,56 @@ interface Props {
   records: Attendance[] | undefined
   ctx: CalendarContext
   loading?: boolean
+  /** The signed-in employee viewing their own calendar may ask HR to fix a missing clock-out. */
+  allowCorrection?: boolean
+}
+
+function DayDetail({
+  date,
+  record,
+  ctx,
+  allowCorrection,
+}: {
+  date: string
+  record?: Attendance
+  ctx: CalendarContext
+  allowCorrection?: boolean
+}) {
+  const [correcting, setCorrecting] = useState(false)
+  const leave = ctx.leaves.get(date)
+  if (!record) {
+    return (
+      <Typography.Paragraph type="secondary">
+        {ctx.holidays.has(date)
+          ? `Public holiday: ${ctx.holidays.get(date)}.`
+          : leave
+            ? `${LEAVE_TYPE[leave.type]}: ${leave.reason}`
+            : 'No attendance was recorded on this day.'}
+      </Typography.Paragraph>
+    )
+  }
+  return (
+    <Flex vertical gap={16}>
+      {allowCorrection && dayKind(date, record, ctx) === 'incomplete' && (
+        <Alert
+          type="warning"
+          showIcon
+          title="No clock-out was recorded on this day"
+          action={
+            <Button size="small" onClick={() => setCorrecting(true)}>
+              Request correction
+            </Button>
+          }
+        />
+      )}
+      <AttendanceDetail record={record} />
+      {correcting && <CorrectionModal record={record} onClose={() => setCorrecting(false)} />}
+    </Flex>
+  )
 }
 
 /** Month view with clock-in/out times per day; absences, holidays and days off are marked, a click opens the details. */
-export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading }: Props) {
+export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading, allowCorrection }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const byDate = new Map(records?.map((r) => [r.attendanceDate, r]))
   const selectedRecord = selected ? byDate.get(selected) : undefined
@@ -112,14 +166,14 @@ export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading
         size={420}
         extra={selectedKind?.label && <Tag color={selectedKind.color}>{selectedKind.label}</Tag>}
       >
-        {selectedRecord ? (
-          <AttendanceDetail record={selectedRecord} />
-        ) : (
-          <Typography.Paragraph type="secondary">
-            {selected && ctx.holidays.has(selected)
-              ? `Public holiday: ${ctx.holidays.get(selected)}.`
-              : 'No attendance was recorded on this day.'}
-          </Typography.Paragraph>
+        {selected && (
+          <DayDetail
+            key={selected}
+            date={selected}
+            record={selectedRecord}
+            ctx={ctx}
+            allowCorrection={allowCorrection}
+          />
         )}
       </Drawer>
     </Spin>
