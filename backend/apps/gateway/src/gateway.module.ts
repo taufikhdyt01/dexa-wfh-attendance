@@ -4,8 +4,10 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AttendanceController } from './attendance.controller';
 import { AuthController } from './auth.controller';
+import { DashboardController } from './dashboard.controller';
 import { EmployeesController } from './employees.controller';
 import { JwtAuthGuard, RolesGuard } from './security';
+import { WorkScheduleController } from './work-schedule.controller';
 
 @Module({
   imports: [
@@ -16,7 +18,7 @@ import { JwtAuthGuard, RolesGuard } from './security';
       { name: SERVICES.ATTENDANCE, envPrefix: 'ATTENDANCE' },
     ),
   ],
-  controllers: [AuthController, EmployeesController, AttendanceController],
+  controllers: [AuthController, DashboardController, EmployeesController, AttendanceController, WorkScheduleController],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

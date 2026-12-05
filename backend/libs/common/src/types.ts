@@ -17,16 +17,51 @@ export interface EmployeeView {
   updatedAt: Timestamp;
 }
 
+export type EmployeeSummary = Pick<EmployeeView, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'>;
+
+export interface BreakView {
+  id: number;
+  startedAt: Timestamp;
+  endedAt: Timestamp | null;
+}
+
 export interface AttendanceView {
   id: number;
   employeeId: number;
   attendanceDate: string;
-  checkInAt: Timestamp;
-  checkInPhoto: string;
-  checkOutAt: Timestamp | null;
-  checkOutPhoto: string | null;
+  clockInAt: Timestamp;
+  clockInPhoto: string;
+  clockOutAt: Timestamp | null;
+  clockOutPhoto: string | null;
   notes: string | null;
-  employee?: Pick<EmployeeView, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'> | null;
+  isLate: boolean;
+  breaks: BreakView[];
+  /** Minutes spent on breaks (an open break counts until now). */
+  breakMinutes: number;
+  /** Clock-in to clock-out minus breaks; null until clocked out. */
+  workMinutes: number | null;
+  employee?: EmployeeSummary | null;
+}
+
+export interface WorkScheduleView {
+  /** HH:mm in APP_TIMEZONE */
+  workStartTime: string;
+  lateToleranceMinutes: number;
+  /** 0 = Sunday ... 6 = Saturday */
+  workDays: number[];
+  updatedAt: Timestamp;
+}
+
+export interface HolidayView {
+  id: number;
+  date: string;
+  name: string;
+}
+
+export interface DailyStat {
+  date: string;
+  present: number;
+  late: number;
 }
 
 export interface Paginated<T> {

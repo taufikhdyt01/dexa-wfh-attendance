@@ -1,5 +1,5 @@
-import { AuthResult, EmployeeView, JwtPayload, LoginDto, PATTERNS, rpcCall, SERVICES } from '@app/common';
-import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { AuthResult, ChangePasswordDto, EmployeeView, JwtPayload, LoginDto, PATTERNS, rpcCall, SERVICES } from '@app/common';
+import { Body, Controller, Get, HttpCode, Inject, Patch, Post } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public } from './security';
@@ -24,5 +24,11 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: JwtPayload) {
     return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_FIND_ONE, user.sub);
+  }
+
+  @ApiBearerAuth()
+  @Patch('me/password')
+  changePassword(@CurrentUser() user: JwtPayload, @Body() dto: ChangePasswordDto) {
+    return rpcCall<{ id: number }>(this.employees, PATTERNS.EMPLOYEE_CHANGE_PASSWORD, { id: user.sub, dto });
   }
 }

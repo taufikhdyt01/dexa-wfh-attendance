@@ -1,4 +1,4 @@
-import { CreateEmployeeDto, ListEmployeesQueryDto, LoginDto, PATTERNS, UpdateEmployeeDto } from '@app/common';
+import { ChangePasswordDto, CreateEmployeeDto, ListEmployeesQueryDto, LoginDto, PATTERNS, UpdateEmployeeDto } from '@app/common';
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { EmployeeService } from './employee.service';
@@ -40,5 +40,15 @@ export class EmployeeController {
   @MessagePattern(PATTERNS.EMPLOYEE_VALIDATE_CREDENTIALS)
   validateCredentials(@Payload() { email, password }: LoginDto) {
     return this.employees.validateCredentials(email, password);
+  }
+
+  @MessagePattern(PATTERNS.EMPLOYEE_FIND_ACTIVE)
+  findActive() {
+    return this.employees.findActive();
+  }
+
+  @MessagePattern(PATTERNS.EMPLOYEE_CHANGE_PASSWORD)
+  changePassword(@Payload() { id, dto }: { id: number; dto: ChangePasswordDto }) {
+    return this.employees.changePassword(id, dto.currentPassword, dto.newPassword);
   }
 }

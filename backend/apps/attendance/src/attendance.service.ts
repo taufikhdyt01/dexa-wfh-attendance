@@ -1,61 +1,120 @@
-import { AttendanceView, env, ListAttendanceQueryDto, Paginated, rpcError } from '@app/common';
+import {
+  AttendanceView,
+  calendarDate,
+  DailyStat,
+  DateRangeQueryDto,
+  isLateAt,
+  ListAttendanceQueryDto,
+  Paginated,
+  rpcError,
+  weekday,
+} from '@app/common';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, FindOptionsWhere, IsNull, LessThanOrEqual, MoreThanOrEqual, QueryFailedError, Repository } from 'typeorm';
-import { Attendance } from './attendance.entity';
+import {
+  Between,
+  EntityManager,
+  FindOptionsWhere,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
+import { Attendance, AttendanceBreak } from './attendance.entity';
+import { ScheduleService } from './schedule.service';
 
-export interface CheckInPayload {
+export interface ClockInPayload {
   employeeId: number;
   photo: string;
   notes?: string;
 }
 
-export type CheckOutPayload = Omit<CheckInPayload, 'notes'>;
+export type ClockOutPayload = Omit<ClockInPayload, 'notes'>;
 
-const dayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: env('APP_TIMEZONE', 'Asia/Jakarta') });
+const MINUTE = 60_000;
 
-/** Today's calendar date (YYYY-MM-DD) in the company's time zone, taken from the server clock. */
-export function today(now = new Date()): string {
-  return dayFormatter.format(now);
+/** Adds break and net working minutes; an open break counts until clock-out, or until `now` while still working. */
+export function summarize(attendance: Attendance, now = new Date()): AttendanceView {
+  const breaks = [...(attendance.breaks ?? [])].sort((a, b) => +a.startedAt - +b.startedAt);
+  const breakMs = breaks.reduce(
+    (sum, b) => sum + (+(b.endedAt ?? attendance.clockOutAt ?? now) - +b.startedAt),
+    0,
+  );
+  const workMs = attendance.clockOutAt ? +attendance.clockOutAt - +attendance.clockInAt - breakMs : null;
+  return {
+    ...attendance,
+    breaks: breaks.map(({ id, startedAt, endedAt }) => ({ id, startedAt, endedAt })),
+    breakMinutes: Math.round(breakMs / MINUTE),
+    workMinutes: workMs === null ? null : Math.max(0, Math.round(workMs / MINUTE)),
+  };
 }
 
 @Injectable()
 export class AttendanceService {
-  constructor(@InjectRepository(Attendance) private readonly attendances: Repository<Attendance>) {}
+  constructor(
+    @InjectRepository(Attendance) private readonly attendances: Repository<Attendance>,
+    private readonly schedule: ScheduleService,
+  ) {}
 
-  async checkIn({ employeeId, photo, notes }: CheckInPayload): Promise<AttendanceView> {
+  async clockIn({ employeeId, photo, notes }: ClockInPayload): Promise<AttendanceView> {
     const now = new Date();
+    const date = calendarDate(now);
+    const { workStartTime, lateToleranceMinutes, workDays } = await this.schedule.getSchedule();
+    // Lateness only applies on working days; clocking in on a weekend or holiday is never late.
+    const workday = workDays.includes(weekday(date)) && !(await this.schedule.isHoliday(date));
     try {
-      return await this.attendances.save(
+      const saved = await this.attendances.save(
         this.attendances.create({
           employeeId,
-          attendanceDate: today(now),
-          checkInAt: now,
-          checkInPhoto: photo,
+          attendanceDate: date,
+          clockInAt: now,
+          clockInPhoto: photo,
+          isLate: workday && isLateAt(now, workStartTime, lateToleranceMinutes),
           notes: notes?.trim() || null,
         }),
       );
+      saved.breaks = [];
+      return summarize(saved);
     } catch (err) {
-      if (isDuplicateKey(err)) throw rpcError(HttpStatus.CONFLICT, 'You have already checked in today');
+      if (isDuplicateKey(err)) throw rpcError(HttpStatus.CONFLICT, 'You have already clocked in today');
       throw err;
     }
   }
 
-  async checkOut({ employeeId, photo }: CheckOutPayload): Promise<AttendanceView> {
-    const attendance = await this.attendances.findOneBy({ employeeId, attendanceDate: today() });
-    if (!attendance) throw rpcError(HttpStatus.BAD_REQUEST, 'You have not checked in today');
+  clockOut({ employeeId, photo }: ClockOutPayload): Promise<AttendanceView> {
+    return this.withTodayLocked(employeeId, async (m, attendance, now) => {
+      await m.update(AttendanceBreak, { attendanceId: attendance.id, endedAt: IsNull() }, { endedAt: now });
+      await m.update(Attendance, attendance.id, { clockOutAt: now, clockOutPhoto: photo, updatedAt: now });
+    });
+  }
 
-    // Conditional update so two concurrent check-outs cannot both succeed.
-    const { affected } = await this.attendances.update(
-      { id: attendance.id, checkOutAt: IsNull() },
-      { checkOutAt: new Date(), checkOutPhoto: photo, updatedAt: new Date() },
-    );
-    if (!affected) throw rpcError(HttpStatus.CONFLICT, 'You have already checked out today');
-    return this.attendances.findOneByOrFail({ id: attendance.id });
+  startBreak(employeeId: number): Promise<AttendanceView> {
+    return this.withTodayLocked(employeeId, async (m, attendance, now) => {
+      if (await m.existsBy(AttendanceBreak, { attendanceId: attendance.id, endedAt: IsNull() })) {
+        throw rpcError(HttpStatus.CONFLICT, 'You are already on a break');
+      }
+      await m.insert(AttendanceBreak, { attendanceId: attendance.id, startedAt: now });
+    });
+  }
+
+  endBreak(employeeId: number): Promise<AttendanceView> {
+    return this.withTodayLocked(employeeId, async (m, attendance, now) => {
+      const { affected } = await m.update(
+        AttendanceBreak,
+        { attendanceId: attendance.id, endedAt: IsNull() },
+        { endedAt: now },
+      );
+      if (!affected) throw rpcError(HttpStatus.CONFLICT, 'You are not on a break');
+    });
   }
 
   async findToday(employeeId: number): Promise<AttendanceView | null> {
-    return this.attendances.findOneBy({ employeeId, attendanceDate: today() });
+    const attendance = await this.attendances.findOne({
+      where: { employeeId, attendanceDate: calendarDate() },
+      relations: { breaks: true },
+    });
+    return attendance && summarize(attendance);
   }
 
   async findAll({ page, limit, employeeId, dateFrom, dateTo }: ListAttendanceQueryDto): Promise<Paginated<AttendanceView>> {
@@ -65,13 +124,50 @@ export class AttendanceService {
     else if (dateFrom) where.attendanceDate = MoreThanOrEqual(dateFrom);
     else if (dateTo) where.attendanceDate = LessThanOrEqual(dateTo);
 
-    const [data, total] = await this.attendances.findAndCount({
+    const [rows, total] = await this.attendances.findAndCount({
       where,
-      order: { attendanceDate: 'DESC', checkInAt: 'DESC' },
+      relations: { breaks: true },
+      order: { attendanceDate: 'DESC', clockInAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
-    return { data, total, page, limit };
+    const now = new Date();
+    return { data: rows.map((a) => summarize(a, now)), total, page, limit };
+  }
+
+  /** Present and late counts per day; days without attendance are omitted. */
+  async dailyStats({ dateFrom, dateTo }: Required<DateRangeQueryDto>): Promise<DailyStat[]> {
+    const rows = await this.attendances
+      .createQueryBuilder('a')
+      .select("DATE_FORMAT(a.attendance_date, '%Y-%m-%d')", 'date')
+      .addSelect('COUNT(*)', 'present')
+      .addSelect('SUM(a.is_late)', 'late')
+      .where('a.attendance_date BETWEEN :dateFrom AND :dateTo', { dateFrom, dateTo })
+      .groupBy('a.attendance_date')
+      .orderBy('a.attendance_date')
+      .getRawMany<{ date: string; present: string; late: string }>();
+    return rows.map((r) => ({ date: r.date, present: Number(r.present), late: Number(r.late) }));
+  }
+
+  /**
+   * Runs a change on today's open attendance while holding a row lock, so concurrent
+   * break / clock-out requests from the same user are applied one at a time.
+   */
+  private async withTodayLocked(
+    employeeId: number,
+    change: (m: EntityManager, attendance: Attendance, now: Date) => Promise<void>,
+  ): Promise<AttendanceView> {
+    const id = await this.attendances.manager.transaction(async (m) => {
+      const attendance = await m.findOne(Attendance, {
+        where: { employeeId, attendanceDate: calendarDate() },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!attendance) throw rpcError(HttpStatus.BAD_REQUEST, 'You have not clocked in today');
+      if (attendance.clockOutAt) throw rpcError(HttpStatus.CONFLICT, 'You have already clocked out today');
+      await change(m, attendance, new Date());
+      return attendance.id;
+    });
+    return summarize(await this.attendances.findOneOrFail({ where: { id }, relations: { breaks: true } }));
   }
 }
 

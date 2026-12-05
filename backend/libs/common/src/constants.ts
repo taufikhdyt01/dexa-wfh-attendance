@@ -9,16 +9,28 @@ export const PATTERNS = {
 
   EMPLOYEE_CREATE: 'employee.create',
   EMPLOYEE_FIND_ALL: 'employee.find_all',
+  EMPLOYEE_FIND_ACTIVE: 'employee.find_active',
   EMPLOYEE_FIND_ONE: 'employee.find_one',
   EMPLOYEE_FIND_BY_IDS: 'employee.find_by_ids',
   EMPLOYEE_UPDATE: 'employee.update',
   EMPLOYEE_REMOVE: 'employee.remove',
   EMPLOYEE_VALIDATE_CREDENTIALS: 'employee.validate_credentials',
+  EMPLOYEE_CHANGE_PASSWORD: 'employee.change_password',
 
-  ATTENDANCE_CHECK_IN: 'attendance.check_in',
-  ATTENDANCE_CHECK_OUT: 'attendance.check_out',
+  ATTENDANCE_CLOCK_IN: 'attendance.clock_in',
+  ATTENDANCE_CLOCK_OUT: 'attendance.clock_out',
+  ATTENDANCE_BREAK_START: 'attendance.break_start',
+  ATTENDANCE_BREAK_END: 'attendance.break_end',
   ATTENDANCE_TODAY: 'attendance.today',
   ATTENDANCE_FIND_ALL: 'attendance.find_all',
+  ATTENDANCE_DAILY_STATS: 'attendance.daily_stats',
+
+  SCHEDULE_GET: 'schedule.get',
+  SCHEDULE_UPDATE: 'schedule.update',
+  HOLIDAY_FIND_ALL: 'holiday.find_all',
+  HOLIDAY_CREATE: 'holiday.create',
+  HOLIDAY_UPDATE: 'holiday.update',
+  HOLIDAY_REMOVE: 'holiday.remove',
 } as const;
 
 export enum Role {

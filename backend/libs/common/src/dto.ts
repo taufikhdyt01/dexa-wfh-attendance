@@ -1,6 +1,10 @@
 import { OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEmail,
@@ -118,3 +122,51 @@ export class AttendanceNoteDto {
   @MaxLength(255)
   notes?: string;
 }
+
+export class ExportAttendanceQueryDto extends OmitType(ListAttendanceQueryDto, ['page', 'limit'] as const) {}
+
+export class DateRangeQueryDto extends OmitType(ExportAttendanceQueryDto, ['employeeId'] as const) {}
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(1)
+  currentPassword!: string;
+
+  @IsString()
+  @Length(8, 64)
+  newPassword!: string;
+}
+
+export class UpdateWorkScheduleDto {
+  /** HH:mm, e.g. 09:00 */
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'workStartTime must be HH:mm' })
+  workStartTime!: string;
+
+  /** Minutes after the start time that still count as on time */
+  @IsInt()
+  @Min(0)
+  @Max(240)
+  lateToleranceMinutes!: number;
+
+  /** 0 = Sunday ... 6 = Saturday */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(7)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  workDays!: number[];
+}
+
+export class HolidayDto {
+  /** YYYY-MM-DD */
+  @IsDateString({ strict: true })
+  date!: string;
+
+  @IsString()
+  @Length(2, 100)
+  name!: string;
+}
+
+export class UpdateHolidayDto extends PartialType(HolidayDto) {}

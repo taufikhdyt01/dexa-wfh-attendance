@@ -1,5 +1,6 @@
 import {
   CreateEmployeeDto,
+  EmployeeSummary,
   EmployeeView,
   ListEmployeesQueryDto,
   Paginated,
@@ -107,16 +108,36 @@ export class EmployeeService implements OnApplicationBootstrap {
     return { id };
   }
 
+  /** Active employees, lightest fields only, for dashboards. */
+  findActive(): Promise<EmployeeSummary[]> {
+    return this.employees.find({
+      where: { isActive: true },
+      select: { id: true, employeeCode: true, fullName: true, department: true, position: true },
+      order: { fullName: 'ASC' },
+    });
+  }
+
   /** Returns the employee when the credentials match an active account; the hash never leaves this service. */
   async validateCredentials(email: string, password: string): Promise<EmployeeView | null> {
-    const employee = await this.employees
-      .createQueryBuilder('e')
-      .addSelect('e.passwordHash')
-      .where('e.email = :email', { email })
-      .getOne();
+    const employee = await this.findWithHash('e.email = :email', { email });
     if (!employee?.isActive || !(await compare(password, employee.passwordHash))) return null;
     const { passwordHash: _hash, ...view } = employee;
     return view;
+  }
+
+  async changePassword(id: number, currentPassword: string, newPassword: string): Promise<{ id: number }> {
+    const employee = await this.findWithHash('e.id = :id', { id });
+    if (!employee) throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
+    if (!(await compare(currentPassword, employee.passwordHash))) {
+      throw rpcError(HttpStatus.BAD_REQUEST, 'Current password is incorrect');
+    }
+    employee.passwordHash = await hash(newPassword, BCRYPT_ROUNDS);
+    await this.employees.save(employee);
+    return { id };
+  }
+
+  private findWithHash(where: string, params: Record<string, unknown>) {
+    return this.employees.createQueryBuilder('e').addSelect('e.passwordHash').where(where, params).getOne();
   }
 
   private async assertUnique({ email, employeeCode }: UpdateEmployeeDto, exceptId?: number) {
