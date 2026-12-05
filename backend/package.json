@@ -10,8 +10,10 @@
     "dev": "concurrently -k -n gate,auth,empl,atte -c cyan,magenta,green,yellow \"nest start gateway --watch\" \"nest start auth --watch\" \"nest start employee --watch\" \"nest start attendance --watch\"",
     "start": "concurrently -k -n gate,auth,empl,atte \"node dist/apps/gateway/main\" \"node dist/apps/auth/main\" \"node dist/apps/employee/main\" \"node dist/apps/attendance/main\"",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
-    "lint": "eslint \"{apps,libs}/**/*.ts\" --fix",
-    "test": "jest"
+    "lint": "eslint \"{apps,libs,test}/**/*.ts\"",
+    "test": "jest",
+    "test:int": "jest --config test/jest-int.config.js --runInBand",
+    "lint:fix": "eslint \"{apps,libs,test}/**/*.ts\" --fix"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -80,6 +82,9 @@
     ],
     "moduleNameMapper": {
       "^@app/common(|/.*)$": "<rootDir>/libs/common/src/$1"
-    }
+    },
+    "setupFiles": [
+      "<rootDir>/test/setup-env.ts"
+    ]
   }
 }
