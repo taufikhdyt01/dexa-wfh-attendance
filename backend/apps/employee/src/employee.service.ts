@@ -72,7 +72,7 @@ export class EmployeeService implements OnApplicationBootstrap {
     return { data, total, page, limit };
   }
 
-  async findOne(id: number): Promise<EmployeeView> {
+  async findOne(id: number): Promise<Employee> {
     const employee = await this.employees.findOneBy({ id });
     if (!employee) throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
     return employee;
@@ -88,11 +88,9 @@ export class EmployeeService implements OnApplicationBootstrap {
     const employee = await this.findOne(id);
     await this.assertUnique(dto, id);
     const { password, ...data } = dto;
-    await this.employees.save({
-      ...employee,
-      ...data,
-      ...(password && { passwordHash: await hash(password, BCRYPT_ROUNDS) }),
-    });
+    this.employees.merge(employee, data);
+    if (password) employee.passwordHash = await hash(password, BCRYPT_ROUNDS);
+    await this.employees.save(employee);
     return this.findOne(id);
   }
 

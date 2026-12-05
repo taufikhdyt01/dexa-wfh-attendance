@@ -1,0 +1,28 @@
+import { AuthResult, EmployeeView, JwtPayload, LoginDto, PATTERNS, rpcCall, SERVICES } from '@app/common';
+import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, Public } from './security';
+
+@ApiTags('Auth')
+@Controller('auth')
+export class AuthController {
+  constructor(
+    @Inject(SERVICES.AUTH) private readonly auth: ClientProxy,
+    @Inject(SERVICES.EMPLOYEE) private readonly employees: ClientProxy,
+  ) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  login(@Body() dto: LoginDto) {
+    return rpcCall<AuthResult>(this.auth, PATTERNS.AUTH_LOGIN, dto);
+  }
+
+  /** Profile of the signed-in user. */
+  @ApiBearerAuth()
+  @Get('me')
+  me(@CurrentUser() user: JwtPayload) {
+    return rpcCall<EmployeeView>(this.employees, PATTERNS.EMPLOYEE_FIND_ONE, user.sub);
+  }
+}
