@@ -12,32 +12,40 @@ import type {
   RequestFilter,
   RequestStatus,
 } from '../api/types'
-import { LEAVE_TYPE, STATUS_OPTIONS } from '../components/attendance-status'
 import { formatDate, formatTime } from '../components/format'
 import { PageHeader } from '../components/PageHeader'
 import { DateRangeText, RequestStatusTag, ReviewModal } from '../components/requests'
+import type { Dictionary } from '../i18n/en'
+import { useT } from '../i18n/preferences'
 
 type Tab = 'leave' | 'corrections'
+type Decision = 'APPROVED' | 'REJECTED'
+type ReviewTarget = { id: number; status: Decision; title: string }
 
 /** Admin HRD inbox for leave requests and clock-out corrections. */
 export function ApprovalsPage() {
+  const t = useT()
   const [tab, setTab] = useState<Tab>('leave')
   const [status, setStatus] = useState<RequestStatus | undefined>('PENDING')
   const dashboard = useQuery({ queryKey: ['dashboard', 'admin'], queryFn: api.adminDashboard })
+  const statusOptions = (Object.keys(t.requestStatus) as RequestStatus[]).map((value) => ({
+    value,
+    label: t.requestStatus[value],
+  }))
 
   return (
     <>
       <PageHeader
-        title="Approvals"
-        subtitle="Review leave requests and clock-out corrections from employees"
+        title={t.approvals.title}
+        subtitle={t.approvals.subtitle}
         extra={
           <Select
             allowClear
-            placeholder="All statuses"
+            placeholder={t.approvals.allStatuses}
             style={{ width: 160 }}
             value={status}
             onChange={setStatus}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
           />
         }
       />
@@ -48,12 +56,12 @@ export function ApprovalsPage() {
         options={[
           {
             value: 'leave',
-            label: <TabLabel text="Leave" count={dashboard.data?.pendingLeaves} />,
+            label: <TabLabel text={t.requests.leave} count={dashboard.data?.pendingLeaves} />,
             icon: <SolutionOutlined />,
           },
           {
             value: 'corrections',
-            label: <TabLabel text="Clock-out corrections" count={dashboard.data?.pendingCorrections} />,
+            label: <TabLabel text={t.requests.corrections} count={dashboard.data?.pendingCorrections} />,
             icon: <FieldTimeOutlined />,
           },
         ]}
@@ -72,25 +80,26 @@ function TabLabel({ text, count }: { text: string; count?: number }) {
   )
 }
 
-const employeeColumn = {
-  title: 'Employee',
+const employeeColumn = (t: Dictionary) => ({
+  title: t.common.employee,
   key: 'employee',
   render: (_: unknown, row: { employee?: EmployeeSummary | null }) => (
     <Flex vertical>
-      <Typography.Text strong>{row.employee?.fullName ?? 'Unknown employee'}</Typography.Text>
+      <Typography.Text strong>{row.employee?.fullName ?? t.common.unknownEmployee}</Typography.Text>
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         {row.employee?.employeeCode}
       </Typography.Text>
     </Flex>
   ),
-}
+})
 
 function decisionColumn<T extends { id: number; status: RequestStatus; reviewNote: string | null }>(
-  open: (target: { id: number; status: 'APPROVED' | 'REJECTED'; title: string }) => void,
-  title: (row: T) => string,
+  t: Dictionary,
+  open: (target: ReviewTarget) => void,
+  describe: (row: T) => string,
 ) {
   return {
-    title: 'Status',
+    title: t.common.status,
     key: 'decision',
     width: 220,
     render: (_: unknown, row: T) =>
@@ -100,17 +109,17 @@ function decisionColumn<T extends { id: number; status: RequestStatus; reviewNot
             size="small"
             type="primary"
             icon={<CheckOutlined />}
-            onClick={() => open({ id: row.id, status: 'APPROVED', title: `Approve ${title(row)}` })}
+            onClick={() => open({ id: row.id, status: 'APPROVED', title: t.approvals.approveTitle(describe(row)) })}
           >
-            Approve
+            {t.common.approve}
           </Button>
           <Button
             size="small"
             danger
             icon={<CloseOutlined />}
-            onClick={() => open({ id: row.id, status: 'REJECTED', title: `Reject ${title(row)}` })}
+            onClick={() => open({ id: row.id, status: 'REJECTED', title: t.approvals.rejectTitle(describe(row)) })}
           >
-            Reject
+            {t.common.reject}
           </Button>
         </Flex>
       ) : (
@@ -133,6 +142,7 @@ function RequestTable<T extends { id: number }>({
   status?: RequestStatus
   modal: ReactNode
 }) {
+  const t = useT()
   const [page, setPage] = useState({ page: 1, limit: 10 })
   const filter = { ...page, status }
   const result = useQuery({
@@ -148,7 +158,7 @@ function RequestTable<T extends { id: number }>({
         dataSource={result.data?.data}
         loading={result.isFetching}
         scroll={{ x: 900 }}
-        locale={{ emptyText: status === 'PENDING' ? 'Nothing waiting for review' : 'No requests' }}
+        locale={{ emptyText: status === 'PENDING' ? t.approvals.nothingPending : t.approvals.noRequests }}
         pagination={{
           current: page.page,
           pageSize: page.limit,
@@ -162,29 +172,31 @@ function RequestTable<T extends { id: number }>({
 }
 
 function LeaveApprovals({ status }: { status?: RequestStatus }) {
+  const t = useT()
   const review = useReview(api.reviewLeave, 'leaves')
+  const name = (r: LeaveRequest) => r.employee?.fullName ?? t.common.employee
   const columns: TableProps<LeaveRequest>['columns'] = [
-    employeeColumn,
-    { title: 'Type', dataIndex: 'type', width: 120, render: (t: LeaveType) => LEAVE_TYPE[t] },
-    { title: 'Dates', key: 'dates', render: (_, r) => <DateRangeText start={r.startDate} end={r.endDate} /> },
-    { title: 'Reason', dataIndex: 'reason', ellipsis: true },
-    decisionColumn<LeaveRequest>(
-      review.open,
-      (r) => `${LEAVE_TYPE[r.type].toLowerCase()} for ${r.employee?.fullName ?? 'employee'}`,
-    ),
+    employeeColumn(t),
+    { title: t.common.type, dataIndex: 'type', width: 120, render: (type: LeaveType) => t.leaveType[type] },
+    { title: t.common.dates, key: 'dates', render: (_, r) => <DateRangeText start={r.startDate} end={r.endDate} /> },
+    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
+    decisionColumn<LeaveRequest>(t, review.open, (r) => t.approvals.leaveFor(t.leaveType[r.type], name(r))),
   ]
   return <RequestTable queryKey="leaves" load={api.allLeaves} columns={columns} status={status} modal={review.modal} />
 }
 
 function CorrectionApprovals({ status }: { status?: RequestStatus }) {
+  const t = useT()
   const review = useReview(api.reviewCorrection, 'corrections')
   const columns: TableProps<Correction>['columns'] = [
-    employeeColumn,
-    { title: 'Date', dataIndex: 'attendanceDate', width: 140, render: formatDate },
-    { title: 'Clock in', dataIndex: 'clockInAt', width: 90, render: formatTime },
-    { title: 'Requested clock-out', dataIndex: 'requestedClockOutAt', width: 150, render: formatTime },
-    { title: 'Reason', dataIndex: 'reason', ellipsis: true },
-    decisionColumn<Correction>(review.open, (r) => `clock-out for ${r.employee?.fullName ?? 'employee'}`),
+    employeeColumn(t),
+    { title: t.common.date, dataIndex: 'attendanceDate', width: 140, render: formatDate },
+    { title: t.common.clockIn, dataIndex: 'clockInAt', width: 90, render: formatTime },
+    { title: t.requests.requestedClockOut, dataIndex: 'requestedClockOutAt', width: 160, render: formatTime },
+    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
+    decisionColumn<Correction>(t, review.open, (r) =>
+      t.approvals.clockOutFor(r.employee?.fullName ?? t.common.employee),
+    ),
   ]
   return (
     <RequestTable
@@ -197,17 +209,16 @@ function CorrectionApprovals({ status }: { status?: RequestStatus }) {
   )
 }
 
-type Decision = 'APPROVED' | 'REJECTED'
-
 /** Approve or reject with an optional note for the employee. */
 function useReview(review: (id: number, status: Decision, note?: string) => Promise<unknown>, invalidate: string) {
+  const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
-  const [target, setTarget] = useState<{ id: number; status: Decision; title: string } | null>(null)
+  const [target, setTarget] = useState<ReviewTarget | null>(null)
   const mutation = useMutation({
     mutationFn: (note: string) => review(target!.id, target!.status, note.trim() || undefined),
     onSuccess: () => {
-      message.success(target!.status === 'APPROVED' ? 'Request approved' : 'Request rejected')
+      message.success(target!.status === 'APPROVED' ? t.approvals.approved : t.approvals.rejected)
       queryClient.invalidateQueries({ queryKey: [invalidate] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       queryClient.invalidateQueries({ queryKey: ['attendance'] })

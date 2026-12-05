@@ -1,9 +1,9 @@
 import {
-  SolutionOutlined,
   ArrowRightOutlined,
-  CoffeeOutlined,
   ClockCircleOutlined,
+  CoffeeOutlined,
   LoginOutlined,
+  SolutionOutlined,
   TeamOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
@@ -14,27 +14,24 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useCalendarContext, useMonthAttendance } from '../api/queries'
 import { useAuth } from '../auth/AuthContext'
-import { LEAVE_TYPE, summarizeMonth } from '../components/attendance-status'
+import { summarizeMonth } from '../components/attendance-status'
 import { AttendanceTrend } from '../components/AttendanceTrend'
 import { formatDate, formatMinutes, formatTime } from '../components/format'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
 import { SimpleList } from '../components/SimpleList'
 import { TimeClockCard } from '../components/TimeClockCard'
-
-const greeting = () => {
-  const hour = dayjs().hour()
-  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-}
+import { useT } from '../i18n/preferences'
 
 export function DashboardPage() {
+  const t = useT()
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   return (
     <>
       <PageHeader
-        title={`${greeting()}, ${user?.fullName.split(' ')[0]}`}
-        subtitle={isAdmin ? "Here is your team's attendance today" : 'Here is your attendance at a glance'}
+        title={t.dashboard.greeting(dayjs().hour(), user?.fullName.split(' ')[0] ?? '')}
+        subtitle={isAdmin ? t.dashboard.teamSubtitle : t.dashboard.mySubtitle}
       />
       <Flex vertical gap={24}>
         {isAdmin ? <TeamOverview /> : <MyOverview />}
@@ -44,8 +41,10 @@ export function DashboardPage() {
 }
 
 function MyOverview() {
+  const t = useT()
   const { user } = useAuth()
   const month = dayjs()
+  const today = month.format('YYYY-MM-DD')
   const records = useMonthAttendance(month)
   const { ctx, loading } = useCalendarContext(month, user?.createdAt)
   const summary = summarizeMonth(month, records.data ?? [], ctx)
@@ -59,32 +58,37 @@ function MyOverview() {
         </Col>
         <Col xs={24} xl={10}>
           <MonthSummaryCard
-            title={`This month · ${month.format('MMMM')}`}
+            title={t.summary.thisMonth(month.format('MMMM'))}
             summary={summary}
             loading={records.isPending || loading}
           />
         </Col>
       </Row>
       <Card
-        title="Recent attendance"
+        title={t.dashboard.recent}
         extra={
           <Link to="/attendance">
-            View calendar <ArrowRightOutlined />
+            {t.dashboard.viewCalendar} <ArrowRightOutlined />
           </Link>
         }
       >
         <SimpleList
           items={recent}
           loading={records.isPending}
-          empty="No attendance this month yet"
+          empty={t.dashboard.noAttendanceMonth}
           rowKey={(r) => r.id}
           title={(r) => formatDate(r.attendanceDate)}
-          description={(r) =>
-            `${formatTime(r.clockInAt)} – ${r.clockOutAt ? formatTime(r.clockOutAt) : r.attendanceDate === dayjs().format('YYYY-MM-DD') ? 'in progress' : 'no clock-out'} · break ${formatMinutes(r.breakMinutes)}`
-          }
+          description={(r) => {
+            const out = r.clockOutAt
+              ? formatTime(r.clockOutAt)
+              : r.attendanceDate === today
+                ? t.dashboard.inProgress
+                : t.dashboard.noClockOut
+            return `${formatTime(r.clockInAt)} – ${out} · ${t.dashboard.breakOf(formatMinutes(r.breakMinutes))}`
+          }}
           extra={(r) => (
             <Flex gap={8} align="center">
-              {r.isLate && <Tag color="error">Late</Tag>}
+              {r.isLate && <Tag color="error">{t.common.late}</Tag>}
               <Typography.Text strong>{formatMinutes(r.workMinutes)}</Typography.Text>
             </Flex>
           )}
@@ -95,15 +99,16 @@ function MyOverview() {
 }
 
 function TeamOverview() {
+  const t = useT()
   const dashboard = useQuery({ queryKey: ['dashboard', 'admin'], queryFn: api.adminDashboard, refetchInterval: 60_000 })
   const d = dashboard.data
   const stats = [
-    { title: 'Active employees', value: d?.totalEmployees, icon: <TeamOutlined />, color: '#1d4ed8' },
-    { title: 'Clocked in', value: d?.clockedIn, icon: <LoginOutlined />, color: '#16a34a' },
-    { title: 'On break', value: d?.onBreak, icon: <CoffeeOutlined />, color: '#d97706' },
-    { title: 'Late', value: d?.late, icon: <WarningOutlined />, color: '#dc2626' },
-    { title: 'Not clocked in', value: d?.notClockedIn.length, icon: <ClockCircleOutlined />, color: '#64748b' },
-    { title: 'On leave', value: d?.onLeave.length, icon: <SolutionOutlined />, color: '#0891b2' },
+    { title: t.dashboard.activeEmployees, value: d?.totalEmployees, icon: <TeamOutlined />, color: '#1d4ed8' },
+    { title: t.dashboard.clockedIn, value: d?.clockedIn, icon: <LoginOutlined />, color: '#16a34a' },
+    { title: t.dashboard.onBreak, value: d?.onBreak, icon: <CoffeeOutlined />, color: '#d97706' },
+    { title: t.dashboard.late, value: d?.late, icon: <WarningOutlined />, color: '#dc2626' },
+    { title: t.dashboard.notClockedIn, value: d?.notClockedIn.length, icon: <ClockCircleOutlined />, color: '#64748b' },
+    { title: t.dashboard.onLeave, value: d?.onLeave.length, icon: <SolutionOutlined />, color: '#0891b2' },
   ]
 
   return (
@@ -112,12 +117,12 @@ function TeamOverview() {
         <Alert
           type="warning"
           showIcon
-          title={`${d.pendingLeaves + d.pendingCorrections} request(s) waiting for your review`}
-          description={`${d.pendingLeaves} leave, ${d.pendingCorrections} clock-out correction`}
+          title={t.dashboard.pendingTitle(d.pendingLeaves + d.pendingCorrections)}
+          description={t.dashboard.pendingDetail(d.pendingLeaves, d.pendingCorrections)}
           action={
             <Link to="/admin/approvals">
               <Button size="small" type="primary">
-                Review
+                {t.dashboard.review}
               </Button>
             </Link>
           }
@@ -127,8 +132,8 @@ function TeamOverview() {
         <Alert
           type="info"
           showIcon
-          title={d.holiday ? `Today is a holiday: ${d.holiday}` : 'Today is not a working day'}
-          description="Employees are not expected to clock in, so nobody is counted as absent today."
+          title={d.holiday ? t.dashboard.holidayToday(d.holiday) : t.dashboard.notWorkday}
+          description={t.dashboard.notWorkdayDetail}
         />
       )}
       <Row gutter={[16, 16]}>
@@ -148,25 +153,17 @@ function TeamOverview() {
           <TimeClockCard />
         </Col>
         <Col xs={24} xl={10}>
-          <Card title="Attendance, last 7 days" loading={dashboard.isPending} style={{ height: '100%' }}>
+          <Card title={t.dashboard.trend} loading={dashboard.isPending} style={{ height: '100%' }}>
             {d && <AttendanceTrend trend={d.trend} total={d.totalEmployees} />}
-            <Flex gap={16} style={{ marginTop: 8 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                <span style={{ color: '#1d4ed8' }}>■</span> On time
-              </Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                <span style={{ color: '#f59e0b' }}>■</span> Late
-              </Typography.Text>
-            </Flex>
           </Card>
         </Col>
       </Row>
       <Row gutter={[24, 24]}>
         <Col xs={24} lg={10}>
-          <Card title="Not clocked in yet" loading={dashboard.isPending}>
+          <Card title={t.dashboard.notClockedInYet} loading={dashboard.isPending}>
             <SimpleList
               items={d?.notClockedIn}
-              empty="Everyone has clocked in"
+              empty={t.dashboard.everyoneIn}
               rowKey={(e) => e.id}
               title={(e) => e.fullName}
               description={(e) => `${e.employeeCode} · ${e.department}`}
@@ -174,14 +171,14 @@ function TeamOverview() {
             {!!d?.onLeave.length && (
               <>
                 <Typography.Title level={5} style={{ marginTop: 16 }}>
-                  On leave today
+                  {t.dashboard.onLeaveToday}
                 </Typography.Title>
                 <SimpleList
                   items={d.onLeave}
                   empty=""
                   rowKey={(l) => l.id}
-                  title={(l) => l.employee?.fullName ?? 'Unknown employee'}
-                  description={(l) => `${LEAVE_TYPE[l.type]} until ${dayjs(l.endDate).format('D MMM')}`}
+                  title={(l) => l.employee?.fullName ?? t.common.unknownEmployee}
+                  description={(l) => t.dashboard.leaveUntil(t.leaveType[l.type], dayjs(l.endDate).format('D MMM'))}
                 />
               </>
             )}
@@ -189,31 +186,31 @@ function TeamOverview() {
         </Col>
         <Col xs={24} lg={14}>
           <Card
-            title="Today's attendance"
+            title={t.dashboard.todaysAttendance}
             loading={dashboard.isPending}
             extra={
               <Link to="/admin/attendance">
-                Full report <ArrowRightOutlined />
+                {t.dashboard.fullReport} <ArrowRightOutlined />
               </Link>
             }
           >
             <SimpleList
               items={d?.today}
-              empty="No one has clocked in yet"
+              empty={t.dashboard.nobodyIn}
               rowKey={(r) => r.id}
-              title={(r) => r.employee?.fullName ?? 'Unknown employee'}
+              title={(r) => r.employee?.fullName ?? t.common.unknownEmployee}
               description={(r) => (
                 <>
-                  In {formatTime(r.clockInAt)} {r.isLate && <Tag color="error">Late</Tag>}
+                  {t.dashboard.inAt(formatTime(r.clockInAt))} {r.isLate && <Tag color="error">{t.common.late}</Tag>}
                 </>
               )}
               extra={(r) =>
                 r.clockOutAt ? (
-                  <Tag color="success">Out {formatTime(r.clockOutAt)}</Tag>
+                  <Tag color="success">{t.dashboard.outAt(formatTime(r.clockOutAt))}</Tag>
                 ) : r.breaks.some((b) => !b.endedAt) ? (
-                  <Tag color="warning">On break</Tag>
+                  <Tag color="warning">{t.common.onBreak}</Tag>
                 ) : (
-                  <Tag color="processing">Working</Tag>
+                  <Tag color="processing">{t.common.working}</Tag>
                 )
               }
             />

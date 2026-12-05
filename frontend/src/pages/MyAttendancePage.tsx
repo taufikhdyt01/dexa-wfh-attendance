@@ -13,8 +13,10 @@ import { summarizeMonth } from '../components/attendance-status'
 import { DateRangeFilter } from '../components/DateRangeFilter'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
+import { useT } from '../i18n/preferences'
 
 export function MyAttendancePage() {
+  const t = useT()
   const { user } = useAuth()
   const [view, setView] = useState<'calendar' | 'list'>('calendar')
   const [month, setMonth] = useState(dayjs())
@@ -24,15 +26,15 @@ export function MyAttendancePage() {
   return (
     <>
       <PageHeader
-        title="My attendance"
-        subtitle="Your clock-in, clock-out and break history"
+        title={t.myAttendance.title}
+        subtitle={t.myAttendance.subtitle}
         extra={
           <Segmented<'calendar' | 'list'>
             value={view}
             onChange={setView}
             options={[
-              { value: 'calendar', label: 'Calendar', icon: <CalendarOutlined /> },
-              { value: 'list', label: 'List', icon: <UnorderedListOutlined /> },
+              { value: 'calendar', label: t.common.calendar, icon: <CalendarOutlined /> },
+              { value: 'list', label: t.common.list, icon: <UnorderedListOutlined /> },
             ]}
           />
         }
@@ -40,7 +42,7 @@ export function MyAttendancePage() {
       {view === 'calendar' ? (
         <Flex vertical gap={24}>
           <MonthSummaryCard
-            title={`Summary · ${month.format('MMMM YYYY')}`}
+            title={t.summary.of(month.format('MMMM YYYY'))}
             summary={summarizeMonth(month, records.data ?? [], ctx)}
             loading={records.isPending || loading}
           />
@@ -63,6 +65,7 @@ export function MyAttendancePage() {
 }
 
 function HistoryList() {
+  const t = useT()
   const [range, setRange] = useState<DateRange>({})
   const [paging, setPaging] = useState({ page: 1, limit: 10 })
   const params = { ...paging, ...range }
@@ -74,7 +77,7 @@ function HistoryList() {
 
   return (
     <Card
-      title="All records"
+      title={t.myAttendance.allRecords}
       extra={
         <DateRangeFilter
           value={range}

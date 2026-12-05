@@ -1,6 +1,7 @@
 import { CameraOutlined, InboxOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Flex, Segmented, Upload } from 'antd'
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n/preferences'
 
 const MAX_SIZE = 2 * 1024 * 1024
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
@@ -15,9 +16,10 @@ interface Props {
  * the camera is unavailable or the user prefers to pick an existing picture.
  */
 export function CameraCapture({ value, onChange }: Props) {
+  const t = useT()
   const hasCamera = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   const [mode, setMode] = useState<'camera' | 'upload'>(hasCamera ? 'camera' : 'upload')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'unavailable' | 'wrongType' | 'tooLarge' | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const previewRef = useRef<string | null>(null)
@@ -50,7 +52,7 @@ export function CameraCapture({ value, onChange }: Props) {
         setError(null)
       })
       .catch(() => {
-        setError('Camera is not available or permission was denied. Upload a photo instead.')
+        setError('unavailable')
         setMode('upload')
       })
     return () => {
@@ -74,8 +76,8 @@ export function CameraCapture({ value, onChange }: Props) {
   }
 
   const pick = (file: File) => {
-    if (!ACCEPTED.includes(file.type)) setError('Photo must be a JPG, PNG or WEBP image.')
-    else if (file.size > MAX_SIZE) setError('Photo must be 2 MB or smaller.')
+    if (!ACCEPTED.includes(file.type)) setError('wrongType')
+    else if (file.size > MAX_SIZE) setError('tooLarge')
     else {
       setError(null)
       select(file)
@@ -102,25 +104,25 @@ export function CameraCapture({ value, onChange }: Props) {
             select(null)
           }}
           options={[
-            { label: 'Camera', value: 'camera', icon: <CameraOutlined /> },
-            { label: 'Upload', value: 'upload', icon: <InboxOutlined /> },
+            { label: t.camera.camera, value: 'camera', icon: <CameraOutlined /> },
+            { label: t.camera.upload, value: 'upload', icon: <InboxOutlined /> },
           ]}
         />
       )}
-      {error && <Alert type="warning" showIcon title={error} />}
+      {error && <Alert type="warning" showIcon title={t.camera[error]} />}
 
       {value && preview ? (
         <>
-          <img src={preview} alt="Photo proof preview" style={frame} />
+          <img src={preview} alt={t.camera.preview} style={frame} />
           <Button icon={<ReloadOutlined />} onClick={() => select(null)}>
-            {mode === 'camera' ? 'Retake photo' : 'Choose another photo'}
+            {mode === 'camera' ? t.camera.retake : t.camera.chooseAnother}
           </Button>
         </>
       ) : mode === 'camera' ? (
         <>
           <video ref={videoRef} autoPlay playsInline muted style={{ ...frame, transform: 'scaleX(-1)' }} />
           <Button type="primary" icon={<CameraOutlined />} onClick={snap}>
-            Take photo
+            {t.camera.take}
           </Button>
         </>
       ) : (
@@ -128,8 +130,8 @@ export function CameraCapture({ value, onChange }: Props) {
           <p className="ant-upload-drag-icon">
             <InboxOutlined />
           </p>
-          <p className="ant-upload-text">Click or drag a photo here</p>
-          <p className="ant-upload-hint">JPG, PNG or WEBP, up to 2 MB</p>
+          <p className="ant-upload-text">{t.camera.drop}</p>
+          <p className="ant-upload-hint">{t.camera.hint}</p>
         </Upload.Dragger>
       )}
     </Flex>

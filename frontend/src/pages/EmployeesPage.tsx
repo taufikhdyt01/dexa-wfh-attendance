@@ -24,13 +24,16 @@ import { api, errorMessage } from '../api/client'
 import type { Employee, EmployeeInput, Role } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
+import type { Dictionary } from '../i18n/en'
+import { useT } from '../i18n/preferences'
 
-const ROLE_OPTIONS = [
-  { value: 'EMPLOYEE', label: 'Employee' },
-  { value: 'ADMIN', label: 'Admin HRD' },
+const roleOptions = (t: Dictionary) => [
+  { value: 'EMPLOYEE', label: t.roles.EMPLOYEE },
+  { value: 'ADMIN', label: t.roles.ADMIN },
 ]
 
 export function EmployeesPage() {
+  const t = useT()
   const { user } = useAuth()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -49,16 +52,16 @@ export function EmployeesPage() {
   const remove = useMutation({
     mutationFn: api.deleteEmployee,
     onSuccess: () => {
-      message.success('Employee deleted')
+      message.success(t.employees.deleted)
       queryClient.invalidateQueries({ queryKey: ['employees'] })
     },
     onError: (err) => message.error(errorMessage(err)),
   })
 
   const columns: TableProps<Employee>['columns'] = [
-    { title: 'Code', dataIndex: 'employeeCode', width: 100 },
+    { title: t.employees.code, dataIndex: 'employeeCode', width: 100 },
     {
-      title: 'Employee',
+      title: t.common.employee,
       key: 'name',
       render: (_, e) => (
         <Flex vertical>
@@ -70,7 +73,7 @@ export function EmployeesPage() {
       ),
     },
     {
-      title: 'Position',
+      title: t.employees.position,
       key: 'position',
       render: (_, e) => (
         <Flex vertical>
@@ -81,50 +84,51 @@ export function EmployeesPage() {
         </Flex>
       ),
     },
-    { title: 'Phone', dataIndex: 'phone', render: (v: string | null) => v || '-', width: 140 },
+    { title: t.employees.phone, dataIndex: 'phone', render: (v: string | null) => v || '-', width: 140 },
     {
-      title: 'Role',
+      title: t.employees.role,
       dataIndex: 'role',
       width: 110,
-      render: (r: Role) => (
-        <Tag color={r === 'ADMIN' ? 'blue' : 'default'}>{r === 'ADMIN' ? 'Admin HRD' : 'Employee'}</Tag>
+      render: (r: Role) => <Tag color={r === 'ADMIN' ? 'blue' : 'default'}>{t.roles[r]}</Tag>,
+    },
+    {
+      title: t.common.status,
+      dataIndex: 'isActive',
+      width: 90,
+      render: (active: boolean) => (
+        <Tag color={active ? 'success' : 'error'}>{active ? t.employees.active : t.employees.inactive}</Tag>
       ),
     },
     {
-      title: 'Status',
-      dataIndex: 'isActive',
-      width: 90,
-      render: (active: boolean) => <Tag color={active ? 'success' : 'error'}>{active ? 'Active' : 'Inactive'}</Tag>,
-    },
-    {
-      title: 'Actions',
+      title: t.common.actions,
       key: 'actions',
       width: 100,
       fixed: 'right',
       render: (_, e) => (
         <Flex gap={4}>
-          <Tooltip title="Edit">
+          <Tooltip title={t.common.edit}>
             <Button
               type="text"
               icon={<EditOutlined />}
-              aria-label={`Edit ${e.fullName}`}
+              aria-label={t.employees.editAria(e.fullName)}
               onClick={() => setEditing(e)}
             />
           </Tooltip>
           <Popconfirm
-            title="Delete employee"
-            description={`Delete ${e.fullName}? Their attendance history is kept.`}
-            okText="Delete"
+            title={t.employees.deleteTitle}
+            description={t.employees.deleteConfirm(e.fullName)}
+            okText={t.common.delete}
+            cancelText={t.common.cancel}
             okButtonProps={{ danger: true }}
             onConfirm={() => remove.mutateAsync(e.id)}
             disabled={e.id === user?.id}
           >
-            <Tooltip title={e.id === user?.id ? 'You cannot delete your own account' : 'Delete'}>
+            <Tooltip title={e.id === user?.id ? t.employees.cannotDeleteSelf : t.common.delete}>
               <Button
                 type="text"
                 danger
                 icon={<DeleteOutlined />}
-                aria-label={`Delete ${e.fullName}`}
+                aria-label={t.employees.deleteAria(e.fullName)}
                 disabled={e.id === user?.id}
               />
             </Tooltip>
@@ -137,11 +141,11 @@ export function EmployeesPage() {
   return (
     <>
       <PageHeader
-        title="Employees"
-        subtitle="Manage employee master data and login accounts"
+        title={t.employees.title}
+        subtitle={t.employees.subtitle}
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
-            Add employee
+            {t.employees.add}
           </Button>
         }
       />
@@ -149,7 +153,7 @@ export function EmployeesPage() {
         <Flex gap={12} wrap style={{ padding: 16 }}>
           <Input.Search
             allowClear
-            placeholder="Search name, email or code"
+            placeholder={t.employees.search}
             style={{ maxWidth: 320 }}
             onSearch={(value) => {
               setSearch(value.trim())
@@ -158,9 +162,9 @@ export function EmployeesPage() {
           />
           <Select
             allowClear
-            placeholder="All roles"
+            placeholder={t.employees.allRoles}
             style={{ width: 160 }}
-            options={ROLE_OPTIONS}
+            options={roleOptions(t)}
             value={role}
             onChange={(r) => {
               setRole(r)
@@ -179,7 +183,7 @@ export function EmployeesPage() {
             pageSize: list.data?.limit ?? 10,
             total: list.data?.total ?? 0,
             showSizeChanger: true,
-            showTotal: (total) => `${total} ${total === 1 ? 'employee' : 'employees'}`,
+            showTotal: (total) => t.employees.count(total),
             onChange: (page, limit) => setPaging({ page, limit }),
           }}
         />
@@ -204,6 +208,7 @@ function EmployeeFormModal({
   isSelf: boolean
   onClose: () => void
 }) {
+  const t = useT()
   const [form] = Form.useForm<EmployeeInput>()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -214,7 +219,7 @@ function EmployeeFormModal({
       return employee ? api.updateEmployee(employee.id, input) : api.createEmployee(input)
     },
     onSuccess: () => {
-      message.success(employee ? 'Employee updated' : 'Employee added')
+      message.success(employee ? t.employees.updated : t.employees.added)
       queryClient.invalidateQueries({ queryKey: ['employees'] })
       onClose()
     },
@@ -224,8 +229,9 @@ function EmployeeFormModal({
   return (
     <Modal
       open
-      title={employee ? `Edit ${employee.fullName}` : 'Add employee'}
-      okText={employee ? 'Save changes' : 'Add employee'}
+      title={employee ? t.employees.editTitle(employee.fullName) : t.employees.add}
+      okText={employee ? t.employees.saveChanges : t.employees.add}
+      cancelText={t.common.cancel}
       onCancel={onClose}
       onOk={() => form.submit()}
       okButtonProps={{ loading: save.isPending }}
@@ -242,33 +248,33 @@ function EmployeeFormModal({
           <Col xs={24} sm={10}>
             <Form.Item
               name="employeeCode"
-              label="Employee code"
+              label={t.employees.employeeCode}
               normalize={(v: string) => v?.toUpperCase()}
               rules={[
-                { required: true, message: 'Enter the employee code' },
-                { pattern: /^[A-Z0-9-]{3,20}$/, message: '3-20 letters, digits or dashes' },
+                { required: true, message: t.employees.codeRequired },
+                { pattern: /^[A-Z0-9-]{3,20}$/, message: t.employees.codeFormat },
               ]}
             >
               <Input placeholder="EMP002" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={14}>
-            <Form.Item name="fullName" label="Full name" rules={[{ required: true, min: 2, max: 100 }]}>
+            <Form.Item name="fullName" label={t.employees.fullName} rules={[{ required: true, min: 2, max: 100 }]}>
               <Input placeholder="Siti Aminah" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email', max: 100 }]}>
+            <Form.Item name="email" label={t.app.email} rules={[{ required: true, type: 'email', max: 100 }]}>
               <Input placeholder="name@company.com" autoComplete="off" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
             <Form.Item
               name="password"
-              label="Password"
-              extra={employee ? 'Leave blank to keep the current password' : undefined}
+              label={t.app.password}
+              extra={employee ? t.employees.keepPassword : undefined}
               rules={[
-                { required: !employee, message: 'Enter a password' },
+                { required: !employee, message: t.employees.passwordRequired },
                 { min: 8, max: 64 },
               ]}
             >
@@ -276,27 +282,31 @@ function EmployeeFormModal({
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item name="position" label="Position" rules={[{ required: true, min: 2, max: 100 }]}>
+            <Form.Item name="position" label={t.employees.position} rules={[{ required: true, min: 2, max: 100 }]}>
               <Input placeholder="Software Engineer" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item name="department" label="Department" rules={[{ required: true, min: 2, max: 100 }]}>
+            <Form.Item name="department" label={t.employees.department} rules={[{ required: true, min: 2, max: 100 }]}>
               <Input placeholder="Information Technology" />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item name="phone" label="Phone" rules={[{ pattern: /^\+?[0-9\s-]{8,20}$/, message: '8-20 digits' }]}>
+            <Form.Item
+              name="phone"
+              label={t.employees.phone}
+              rules={[{ pattern: /^\+?[0-9\s-]{8,20}$/, message: t.employees.phoneFormat }]}
+            >
               <Input placeholder="0812 3456 7890" />
             </Form.Item>
           </Col>
           <Col xs={12} sm={6}>
-            <Form.Item name="role" label="Role" rules={[{ required: true }]}>
-              <Select options={ROLE_OPTIONS} disabled={isSelf} />
+            <Form.Item name="role" label={t.employees.role} rules={[{ required: true }]}>
+              <Select options={roleOptions(t)} disabled={isSelf} />
             </Form.Item>
           </Col>
           <Col xs={12} sm={6}>
-            <Form.Item name="isActive" label="Active" valuePropName="checked">
+            <Form.Item name="isActive" label={t.employees.active} valuePropName="checked">
               <Switch disabled={isSelf} />
             </Form.Item>
           </Col>

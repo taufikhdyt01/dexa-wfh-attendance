@@ -1,7 +1,8 @@
 import { PictureOutlined } from '@ant-design/icons'
-import { Flex, Image, Skeleton, Space, Tooltip, Typography } from 'antd'
+import { Flex, Image, Skeleton, Space, theme, Tooltip, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { fetchPhoto } from '../api/client'
+import { useT } from '../i18n/preferences'
 
 /** Loads a protected photo with the user's token and returns an object URL for it. */
 function usePhoto(file: string | null) {
@@ -26,6 +27,8 @@ function usePhoto(file: string | null) {
 
 /** Thumbnail of an attendance photo that opens a full-size preview on click. */
 export function PhotoPreview({ file, label, size = 48 }: { file: string | null; label?: string; size?: number }) {
+  const t = useT()
+  const { token } = theme.useToken()
   const photo = usePhoto(file)
   if (!file) return <Typography.Text type="secondary">-</Typography.Text>
 
@@ -38,11 +41,15 @@ export function PhotoPreview({ file, label, size = 48 }: { file: string | null; 
           width={size}
           height={size}
           style={{ objectFit: 'cover', borderRadius: 6 }}
-          alt={label ?? 'Attendance photo'}
+          alt={label ?? t.photo.alt}
         />
       ) : photo?.failed ? (
-        <Tooltip title="Photo unavailable">
-          <Flex align="center" justify="center" style={{ ...box, background: '#f5f5f5', color: '#bfbfbf' }}>
+        <Tooltip title={t.photo.unavailable}>
+          <Flex
+            align="center"
+            justify="center"
+            style={{ ...box, background: token.colorFillTertiary, color: token.colorTextQuaternary }}
+          >
             <PictureOutlined />
           </Flex>
         </Tooltip>

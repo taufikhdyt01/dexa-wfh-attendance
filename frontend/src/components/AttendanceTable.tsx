@@ -1,6 +1,7 @@
 import { Flex, Table, Tag, Typography, type TableProps } from 'antd'
 import dayjs from 'dayjs'
 import type { Attendance, Paginated } from '../api/types'
+import { useT } from '../i18n/preferences'
 import { formatDate, formatMinutes, formatTime, liveDurations } from './format'
 import { PhotoPreview } from './PhotoPreview'
 
@@ -11,67 +12,73 @@ interface Props {
   onPageChange: (page: number, limit: number) => void
 }
 
-const employeeColumn: NonNullable<TableProps<Attendance>['columns']>[number] = {
-  title: 'Employee',
-  key: 'employee',
-  render: (_, row) =>
-    row.employee ? (
-      <Flex vertical>
-        <Typography.Text strong>{row.employee.fullName}</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {row.employee.employeeCode} · {row.employee.department}
-        </Typography.Text>
-      </Flex>
-    ) : (
-      <Typography.Text type="secondary">Unknown employee</Typography.Text>
-    ),
-}
-
 /** Read-only attendance list shared by "My attendance" and the admin attendance report. */
 export function AttendanceTable({ result, loading, showEmployee, onPageChange }: Props) {
+  const t = useT()
+  const employeeColumn: NonNullable<TableProps<Attendance>['columns']>[number] = {
+    title: t.common.employee,
+    key: 'employee',
+    render: (_, row) =>
+      row.employee ? (
+        <Flex vertical>
+          <Typography.Text strong>{row.employee.fullName}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {row.employee.employeeCode} · {row.employee.department}
+          </Typography.Text>
+        </Flex>
+      ) : (
+        <Typography.Text type="secondary">{t.common.unknownEmployee}</Typography.Text>
+      ),
+  }
   const columns: TableProps<Attendance>['columns'] = [
-    { title: 'Date', dataIndex: 'attendanceDate', render: formatDate, width: 140 },
+    { title: t.common.date, dataIndex: 'attendanceDate', render: formatDate, width: 140 },
     ...(showEmployee ? [employeeColumn] : []),
     {
-      title: 'Clock in',
+      title: t.common.clockIn,
       key: 'clockIn',
       width: 110,
       render: (_, row) => (
         <Flex gap={6} align="center">
           {formatTime(row.clockInAt)}
-          {row.isLate && <Tag color="error">Late</Tag>}
+          {row.isLate && <Tag color="error">{t.common.late}</Tag>}
         </Flex>
       ),
     },
     {
-      title: 'Clock out',
+      title: t.common.clockOut,
       key: 'clockOut',
-      width: 110,
+      width: 120,
       render: (_, row) => {
         if (row.clockOutAt) return formatTime(row.clockOutAt)
-        if (row.attendanceDate !== dayjs().format('YYYY-MM-DD')) return <Tag color="warning">No clock-out</Tag>
-        return liveDurations(row).onBreak ? <Tag color="warning">On break</Tag> : <Tag color="processing">Working</Tag>
+        if (row.attendanceDate !== dayjs().format('YYYY-MM-DD')) {
+          return <Tag color="warning">{t.common.noClockOut}</Tag>
+        }
+        return liveDurations(row).onBreak ? (
+          <Tag color="warning">{t.common.onBreak}</Tag>
+        ) : (
+          <Tag color="processing">{t.common.working}</Tag>
+        )
       },
     },
     {
-      title: 'Break',
+      title: t.common.break,
       key: 'break',
       width: 110,
       render: (_, row) => (row.breaks.length ? `${formatMinutes(row.breakMinutes)} (${row.breaks.length}x)` : '-'),
     },
-    { title: 'Work time', dataIndex: 'workMinutes', width: 100, render: formatMinutes },
+    { title: t.common.workTime, dataIndex: 'workMinutes', width: 100, render: formatMinutes },
     {
-      title: 'Photos',
+      title: t.common.photos,
       key: 'photos',
       width: 130,
       render: (_, row) => (
         <Flex gap={8}>
-          <PhotoPreview file={row.clockInPhoto} label="In" />
-          <PhotoPreview file={row.clockOutPhoto} label="Out" />
+          <PhotoPreview file={row.clockInPhoto} label={t.common.in} />
+          <PhotoPreview file={row.clockOutPhoto} label={t.common.out} />
         </Flex>
       ),
     },
-    { title: 'Notes', dataIndex: 'notes', ellipsis: true, render: (v: string | null) => v || '-' },
+    { title: t.common.notes, dataIndex: 'notes', ellipsis: true, render: (v: string | null) => v || '-' },
   ]
 
   return (
@@ -86,7 +93,7 @@ export function AttendanceTable({ result, loading, showEmployee, onPageChange }:
         pageSize: result?.limit ?? 10,
         total: result?.total ?? 0,
         showSizeChanger: true,
-        showTotal: (total) => `${total} ${total === 1 ? 'record' : 'records'}`,
+        showTotal: (total) => t.common.records(total),
         onChange: onPageChange,
       }}
     />

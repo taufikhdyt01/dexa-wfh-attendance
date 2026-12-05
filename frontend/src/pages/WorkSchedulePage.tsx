@@ -27,22 +27,18 @@ import { api, errorMessage } from '../api/client'
 import { useHolidays, useSchedule } from '../api/queries'
 import type { Holiday, WorkSchedule } from '../api/types'
 import { PageHeader } from '../components/PageHeader'
+import type { Dictionary } from '../i18n/en'
+import { useT } from '../i18n/preferences'
 
-const DAYS = [
-  { value: 1, label: 'Monday' },
-  { value: 2, label: 'Tuesday' },
-  { value: 3, label: 'Wednesday' },
-  { value: 4, label: 'Thursday' },
-  { value: 5, label: 'Friday' },
-  { value: 6, label: 'Saturday' },
-  { value: 0, label: 'Sunday' },
-]
+/** Monday first, as in an office week; values are 0 = Sunday ... 6 = Saturday. */
+const dayOptions = (t: Dictionary) => [1, 2, 3, 4, 5, 6, 0].map((value) => ({ value, label: t.weekdays[value] }))
 
 /** Admin HRD settings: working hours, late tolerance, working days and public holidays. */
 export function WorkSchedulePage() {
+  const t = useT()
   return (
     <>
-      <PageHeader title="Work schedule" subtitle="Working hours and holidays used for late and absence tracking" />
+      <PageHeader title={t.schedule.title} subtitle={t.schedule.subtitle} />
       <Row gutter={[24, 24]}>
         <Col xs={24} xl={9}>
           <ScheduleForm />
@@ -62,6 +58,7 @@ interface ScheduleFormValues {
 }
 
 function ScheduleForm() {
+  const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const schedule = useSchedule()
@@ -70,13 +67,13 @@ function ScheduleForm() {
     onSuccess: (data: WorkSchedule) => {
       queryClient.setQueryData(['schedule'], data)
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      message.success('Work schedule saved')
+      message.success(t.schedule.saved)
     },
     onError: (err) => message.error(errorMessage(err)),
   })
 
   return (
-    <Card title="Working hours">
+    <Card title={t.schedule.workingHours}>
       {schedule.data ? (
         <Form<ScheduleFormValues>
           layout="vertical"
@@ -86,35 +83,38 @@ function ScheduleForm() {
         >
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="workStartTime" label="Work starts at" rules={[{ required: true }]}>
+              <Form.Item name="workStartTime" label={t.schedule.startsAt} rules={[{ required: true }]}>
                 <TimePicker format="HH:mm" minuteStep={5} style={{ width: '100%' }} allowClear={false} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
                 name="lateToleranceMinutes"
-                label="Late tolerance"
+                label={t.schedule.tolerance}
                 rules={[{ required: true }]}
-                tooltip="Clock-ins within this many minutes after the start time still count as on time"
+                tooltip={t.schedule.toleranceHint}
               >
-                <InputNumber min={0} max={240} suffix="min" style={{ width: '100%' }} />
+                <InputNumber min={0} max={240} suffix={t.schedule.minutes} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
           <Form.Item
             name="workDays"
-            label="Working days"
-            rules={[{ required: true, type: 'array', min: 1, message: 'Choose at least one working day' }]}
-            extra="A missing clock-in on a past working day is shown as absent."
+            label={t.schedule.workingDays}
+            rules={[{ required: true, type: 'array', min: 1, message: t.schedule.workingDaysRequired }]}
+            extra={t.schedule.workingDaysHint}
           >
-            <Checkbox.Group options={DAYS} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }} />
+            <Checkbox.Group
+              options={dayOptions(t)}
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}
+            />
           </Form.Item>
           <Flex justify="space-between" align="center">
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Last updated {dayjs(schedule.data.updatedAt).format('D MMM YYYY HH:mm')}
+              {t.schedule.lastUpdated(dayjs(schedule.data.updatedAt).format('D MMM YYYY HH:mm'))}
             </Typography.Text>
             <Button type="primary" htmlType="submit" loading={save.isPending}>
-              Save schedule
+              {t.schedule.saveSchedule}
             </Button>
           </Flex>
         </Form>
@@ -126,6 +126,7 @@ function ScheduleForm() {
 }
 
 function HolidayList() {
+  const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [year, setYear] = useState(dayjs().year())
@@ -138,7 +139,7 @@ function HolidayList() {
   const remove = useMutation({
     mutationFn: api.deleteHoliday,
     onSuccess: () => {
-      message.success('Holiday removed')
+      message.success(t.schedule.removed)
       refresh()
     },
     onError: (err) => message.error(errorMessage(err)),
@@ -146,7 +147,7 @@ function HolidayList() {
 
   return (
     <Card
-      title="Public holidays"
+      title={t.schedule.holidays}
       extra={
         <Flex gap={8}>
           <Select
@@ -156,7 +157,7 @@ function HolidayList() {
             style={{ width: 96 }}
           />
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
-            Add holiday
+            {t.schedule.addHoliday}
           </Button>
         </Flex>
       }
@@ -167,32 +168,38 @@ function HolidayList() {
         loading={holidays.isFetching}
         dataSource={holidays.data}
         pagination={false}
-        locale={{ emptyText: `No holidays set for ${year}` }}
+        locale={{ emptyText: t.schedule.noHolidays(year) }}
         columns={[
-          { title: 'Date', dataIndex: 'date', width: 180, render: (d: string) => dayjs(d).format('ddd, D MMM YYYY') },
-          { title: 'Holiday', dataIndex: 'name' },
           {
-            title: 'Actions',
+            title: t.common.date,
+            dataIndex: 'date',
+            width: 180,
+            render: (d: string) => dayjs(d).format('ddd, D MMM YYYY'),
+          },
+          { title: t.schedule.holiday, dataIndex: 'name' },
+          {
+            title: t.common.actions,
             key: 'actions',
             width: 100,
             render: (_, h) => (
               <Flex gap={4}>
-                <Tooltip title="Edit">
+                <Tooltip title={t.common.edit}>
                   <Button
                     type="text"
                     icon={<EditOutlined />}
-                    aria-label={`Edit ${h.name}`}
+                    aria-label={`${t.common.edit} ${h.name}`}
                     onClick={() => setEditing(h)}
                   />
                 </Tooltip>
                 <Popconfirm
-                  title="Remove holiday"
-                  description={`Remove ${h.name}?`}
-                  okText="Remove"
+                  title={t.schedule.removeTitle}
+                  description={t.schedule.removeConfirm(h.name)}
+                  okText={t.common.remove}
+                  cancelText={t.common.cancel}
                   okButtonProps={{ danger: true }}
                   onConfirm={() => remove.mutateAsync(h.id)}
                 >
-                  <Button type="text" danger icon={<DeleteOutlined />} aria-label={`Remove ${h.name}`} />
+                  <Button type="text" danger icon={<DeleteOutlined />} aria-label={`${t.common.remove} ${h.name}`} />
                 </Popconfirm>
               </Flex>
             ),
@@ -216,6 +223,7 @@ function HolidayModal({
   onSaved: () => void
 }) {
   const { message } = App.useApp()
+  const t = useT()
   const [form] = Form.useForm<{ date: Dayjs; name: string }>()
   const save = useMutation({
     mutationFn: ({ date, name }: { date: Dayjs; name: string }) => {
@@ -223,7 +231,7 @@ function HolidayModal({
       return holiday ? api.updateHoliday(holiday.id, input) : api.createHoliday(input)
     },
     onSuccess: () => {
-      message.success(holiday ? 'Holiday updated' : 'Holiday added')
+      message.success(holiday ? t.schedule.updated : t.schedule.added)
       onSaved()
       onClose()
     },
@@ -233,8 +241,9 @@ function HolidayModal({
   return (
     <Modal
       open
-      title={holiday ? 'Edit holiday' : 'Add holiday'}
-      okText="Save"
+      title={holiday ? t.schedule.editHoliday : t.schedule.addHoliday}
+      okText={t.common.save}
+      cancelText={t.common.cancel}
       onCancel={onClose}
       onOk={() => form.submit()}
       okButtonProps={{ loading: save.isPending }}
@@ -246,11 +255,11 @@ function HolidayModal({
         initialValues={holiday ? { date: dayjs(holiday.date), name: holiday.name } : undefined}
         onFinish={(v) => save.mutate(v)}
       >
-        <Form.Item name="date" label="Date" rules={[{ required: true, message: 'Choose a date' }]}>
+        <Form.Item name="date" label={t.common.date} rules={[{ required: true, message: t.schedule.chooseDate }]}>
           <DatePicker style={{ width: '100%' }} format="ddd, D MMM YYYY" />
         </Form.Item>
-        <Form.Item name="name" label="Name" rules={[{ required: true, min: 2, max: 100 }]}>
-          <Input placeholder="e.g. Independence Day" />
+        <Form.Item name="name" label={t.schedule.name} rules={[{ required: true, min: 2, max: 100 }]}>
+          <Input placeholder={t.schedule.namePlaceholder} />
         </Form.Item>
       </Form>
     </Modal>

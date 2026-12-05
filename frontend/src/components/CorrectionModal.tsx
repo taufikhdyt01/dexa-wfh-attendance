@@ -3,6 +3,7 @@ import { App, Form, Input, Modal, TimePicker, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { api, errorMessage } from '../api/client'
 import type { Attendance } from '../api/types'
+import { useT } from '../i18n/preferences'
 import { formatDate, formatTime } from './format'
 
 interface Values {
@@ -12,6 +13,7 @@ interface Values {
 
 /** Asks admin HRD to fill in the clock-out an employee forgot on a past day. */
 export function CorrectionModal({ record, onClose }: { record: Attendance; onClose: () => void }) {
+  const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<Values>()
@@ -23,7 +25,7 @@ export function CorrectionModal({ record, onClose }: { record: Attendance; onClo
       return api.createCorrection({ attendanceId: record.id, clockOutAt: at.toISOString(), reason: reason.trim() })
     },
     onSuccess: () => {
-      message.success('Correction sent to HR for review')
+      message.success(t.correction.sent)
       queryClient.invalidateQueries({ queryKey: ['corrections'] })
       onClose()
     },
@@ -33,27 +35,22 @@ export function CorrectionModal({ record, onClose }: { record: Attendance; onClo
   return (
     <Modal
       open
-      title="Request clock-out correction"
-      okText="Send request"
+      title={t.correction.title}
+      okText={t.common.sendRequest}
+      cancelText={t.common.cancel}
       onCancel={onClose}
       onOk={() => form.submit()}
       okButtonProps={{ loading: submit.isPending }}
     >
       <Typography.Paragraph type="secondary">
-        {formatDate(record.attendanceDate)} · clocked in at {formatTime(record.clockInAt)}. HR will review the time you
-        enter before it is added to your attendance.
+        {t.correction.intro(formatDate(record.attendanceDate), formatTime(record.clockInAt))}
       </Typography.Paragraph>
       <Form form={form} layout="vertical" requiredMark={false} onFinish={(v) => submit.mutate(v)}>
-        <Form.Item name="time" label="Actual clock-out time" rules={[{ required: true, message: 'Choose a time' }]}>
+        <Form.Item name="time" label={t.correction.time} rules={[{ required: true, message: t.correction.chooseTime }]}>
           <TimePicker format="HH:mm" minuteStep={5} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="reason" label="Reason" rules={[{ required: true, min: 5, max: 500 }]}>
-          <Input.TextArea
-            rows={3}
-            showCount
-            maxLength={500}
-            placeholder="e.g. Forgot to clock out after the last meeting"
-          />
+        <Form.Item name="reason" label={t.common.reason} rules={[{ required: true, min: 5, max: 500 }]}>
+          <Input.TextArea rows={3} showCount maxLength={500} placeholder={t.correction.placeholder} />
         </Form.Item>
       </Form>
     </Modal>

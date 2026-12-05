@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { GeoLocation } from '../api/types'
 
 export type LocationState =
-  { status: 'locating' } | { status: 'ready'; location: GeoLocation } | { status: 'unavailable'; reason: string }
+  | { status: 'locating' }
+  | { status: 'ready'; location: GeoLocation }
+  | { status: 'unavailable'; reason: 'denied' | 'failed' | 'unsupported' }
 
 /**
  * Asks the browser for the current position once while `active` is true.
@@ -30,7 +32,7 @@ export function useGeolocation(active: boolean): LocationState {
         alive &&
         setState({
           status: 'unavailable',
-          reason: err.code === err.PERMISSION_DENIED ? 'Location permission was denied' : 'Location is unavailable',
+          reason: err.code === err.PERMISSION_DENIED ? 'denied' : 'failed',
         }),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     )
@@ -40,7 +42,7 @@ export function useGeolocation(active: boolean): LocationState {
     }
   }, [active, supported])
 
-  if (!supported) return { status: 'unavailable', reason: 'This browser cannot share its location' }
+  if (!supported) return { status: 'unavailable', reason: 'unsupported' }
   return state
 }
 

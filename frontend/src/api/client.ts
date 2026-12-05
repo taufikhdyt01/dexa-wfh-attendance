@@ -36,13 +36,22 @@ http.interceptors.response.use(undefined, (error) => {
   return Promise.reject(error)
 })
 
+let translate = (message: string) => message
+let fallbackMessage = 'Something went wrong, please try again'
+
+/** Lets the preferences provider show API errors in the chosen language. */
+export function setMessageTranslator(fn: (message: string) => string, fallback: string) {
+  translate = fn
+  fallbackMessage = fallback
+}
+
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const message = (error.response?.data as { message?: string | string[] } | undefined)?.message
-    if (Array.isArray(message)) return message.join(', ')
-    return message ?? error.message
+    if (Array.isArray(message)) return message.map(translate).join(', ')
+    return translate(message ?? error.message)
   }
-  return 'Something went wrong, please try again'
+  return fallbackMessage
 }
 
 /** Photos need the bearer token, so they are fetched as blobs and shown through object URLs. */

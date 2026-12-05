@@ -12,9 +12,11 @@ import { summarizeMonth } from '../components/attendance-status'
 import { DateRangeFilter } from '../components/DateRangeFilter'
 import { MonthSummaryCard } from '../components/MonthSummaryCard'
 import { PageHeader } from '../components/PageHeader'
+import { useT } from '../i18n/preferences'
 
 /** Attendance of all employees for admin HRD (view only): list with export, or one employee's calendar. */
 export function AttendanceReportPage() {
+  const t = useT()
   const { message } = App.useApp()
   const [view, setView] = useState<'list' | 'calendar'>('list')
   const [employee, setEmployee] = useState<Employee>()
@@ -44,15 +46,15 @@ export function AttendanceReportPage() {
   return (
     <>
       <PageHeader
-        title="Attendance report"
-        subtitle="Clock-ins submitted by employees (view only)"
+        title={t.report.title}
+        subtitle={t.report.subtitle}
         extra={
           <Segmented<'list' | 'calendar'>
             value={view}
             onChange={setView}
             options={[
-              { value: 'list', label: 'List', icon: <UnorderedListOutlined /> },
-              { value: 'calendar', label: 'Employee calendar', icon: <CalendarOutlined /> },
+              { value: 'list', label: t.common.list, icon: <UnorderedListOutlined /> },
+              { value: 'calendar', label: t.report.employeeCalendar, icon: <CalendarOutlined /> },
             ]}
           />
         }
@@ -63,7 +65,7 @@ export function AttendanceReportPage() {
             <Select
               showSearch={{ filterOption: false, onSearch: setEmployeeSearch }}
               allowClear
-              placeholder={view === 'calendar' ? 'Choose an employee' : 'All employees'}
+              placeholder={view === 'calendar' ? t.report.chooseEmployee : t.report.allEmployees}
               style={{ width: 260 }}
               value={employee?.id}
               loading={employees.isFetching}
@@ -85,9 +87,9 @@ export function AttendanceReportPage() {
             )}
           </Flex>
           {view === 'list' && (
-            <Tooltip title="Download the filtered records as CSV">
+            <Tooltip title={t.report.exportHint}>
               <Button icon={<DownloadOutlined />} loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>
-                Export CSV
+                {t.report.export}
               </Button>
             </Tooltip>
           )}
@@ -102,7 +104,7 @@ export function AttendanceReportPage() {
         ) : employee ? (
           <EmployeeCalendar employee={employee} />
         ) : (
-          <Empty style={{ padding: 48 }} description="Choose an employee to see their attendance calendar" />
+          <Empty style={{ padding: 48 }} description={t.report.pickEmployee} />
         )}
       </Card>
     </>

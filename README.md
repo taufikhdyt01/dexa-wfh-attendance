@@ -25,6 +25,11 @@ Fullstack technical test. A small Human Resource Information System where employ
 - **My Requests**: leave requests (annual, sick, permission) and **clock-out corrections** for days the employee forgot to clock out, with their status and HR's note. Pending requests can be cancelled.
 - **My profile** with self-service password change.
 
+**Everyone**
+
+- **English and Indonesian** UI (switch in the header or on the login page): all text, dates, Ant Design components and API error messages. The two dictionaries live in `frontend/src/i18n` and are type-checked against each other, so a missing translation fails the build.
+- **Light and dark mode**, following the system setting until the user picks one. Both choices are remembered.
+
 **Admin HRD**
 
 - **Dashboard**: active employees, clocked in, on break, late, not clocked in, on leave, requests waiting for review and a 7-day attendance trend.

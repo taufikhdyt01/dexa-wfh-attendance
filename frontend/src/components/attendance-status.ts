@@ -1,18 +1,19 @@
 import dayjs from 'dayjs'
-import type { Attendance, Holiday, LeaveRequest, LeaveType, RequestStatus, WorkSchedule } from '../api/types'
+import type { Attendance, Holiday, LeaveRequest, RequestStatus, WorkSchedule } from '../api/types'
 
 export type DayKind = 'present' | 'working' | 'incomplete' | 'absent' | 'pending' | 'holiday' | 'leave' | 'off' | 'none'
 
-export const DAY_KIND: Record<DayKind, { label: string; color: string }> = {
-  present: { label: 'Present', color: 'success' },
-  working: { label: 'Working', color: 'processing' },
-  incomplete: { label: 'No clock-out', color: 'warning' },
-  absent: { label: 'Absent', color: 'error' },
-  pending: { label: 'Not clocked in', color: 'default' },
-  holiday: { label: 'Holiday', color: 'purple' },
-  leave: { label: 'On leave', color: 'cyan' },
-  off: { label: 'Day off', color: 'default' },
-  none: { label: '', color: 'default' },
+/** Tag/badge colour per kind of day; labels come from the dictionary (t.dayKind). */
+export const DAY_KIND_COLOR: Record<DayKind, string> = {
+  present: 'success',
+  working: 'processing',
+  incomplete: 'warning',
+  absent: 'error',
+  pending: 'default',
+  holiday: 'purple',
+  leave: 'cyan',
+  off: 'default',
+  none: 'default',
 }
 
 export interface CalendarContext {
@@ -26,12 +27,6 @@ export interface CalendarContext {
 }
 
 export const holidayMap = (holidays: Holiday[] | undefined) => new Map(holidays?.map((h) => [h.date, h.name]))
-
-export const LEAVE_TYPE: Record<LeaveType, string> = {
-  ANNUAL: 'Annual leave',
-  SICK: 'Sick leave',
-  PERMISSION: 'Permission',
-}
 
 /** Every date covered by the given (approved) leave requests. */
 export function leaveMap(leaves: LeaveRequest[] | undefined) {
@@ -91,14 +86,9 @@ export function summarizeMonth(month: dayjs.Dayjs, records: Attendance[], ctx: C
   }
 }
 
-export const REQUEST_STATUS: Record<RequestStatus, { color: string; label: string }> = {
-  PENDING: { color: 'gold', label: 'Pending' },
-  APPROVED: { color: 'success', label: 'Approved' },
-  REJECTED: { color: 'error', label: 'Rejected' },
-  CANCELLED: { color: 'default', label: 'Cancelled' },
+export const REQUEST_STATUS_COLOR: Record<RequestStatus, string> = {
+  PENDING: 'gold',
+  APPROVED: 'success',
+  REJECTED: 'error',
+  CANCELLED: 'default',
 }
-
-export const STATUS_OPTIONS = (Object.keys(REQUEST_STATUS) as RequestStatus[]).map((value) => ({
-  value,
-  label: REQUEST_STATUS[value].label,
-}))

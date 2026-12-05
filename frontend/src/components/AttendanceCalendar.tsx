@@ -5,7 +5,8 @@ import { useState } from 'react'
 import type { Attendance } from '../api/types'
 import { AttendanceDetail } from './AttendanceDetail'
 import { CorrectionModal } from './CorrectionModal'
-import { DAY_KIND, dayKind, LEAVE_TYPE, type CalendarContext, type DayKind } from './attendance-status'
+import { useT } from '../i18n/preferences'
+import { DAY_KIND_COLOR, dayKind, type CalendarContext, type DayKind } from './attendance-status'
 import { formatDate, formatTime } from './format'
 
 const BADGE: Partial<Record<DayKind, 'success' | 'processing' | 'warning' | 'error' | 'default'>> = {
@@ -21,24 +22,26 @@ const small = { fontSize: 12 }
 
 /** Marker for one kind of day, shared by calendar cells and the legend. */
 function KindMarker({ kind, label }: { kind: DayKind; label?: string }) {
+  const t = useT()
   if (kind === 'holiday' || kind === 'leave') {
     return (
-      <Tag color={DAY_KIND[kind].color} style={{ marginInlineEnd: 0, whiteSpace: 'normal', width: 'fit-content' }}>
-        {label ?? DAY_KIND[kind].label}
+      <Tag color={DAY_KIND_COLOR[kind]} style={{ marginInlineEnd: 0, whiteSpace: 'normal', width: 'fit-content' }}>
+        {label ?? t.dayKind[kind]}
       </Tag>
     )
   }
   if (kind === 'off') {
     return (
       <Typography.Text type="secondary" style={small}>
-        {DAY_KIND.off.label}
+        {t.dayKind.off}
       </Typography.Text>
     )
   }
-  return BADGE[kind] ? <Badge status={BADGE[kind]} text={<span style={small}>{DAY_KIND[kind].label}</span>} /> : null
+  return BADGE[kind] ? <Badge status={BADGE[kind]} text={<span style={small}>{t.dayKind[kind]}</span>} /> : null
 }
 
 function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx: CalendarContext }) {
+  const t = useT()
   return (
     <Flex vertical gap={2} style={{ ...small, lineHeight: 1.4 }}>
       {record && (
@@ -48,11 +51,11 @@ function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx
       )}
       <KindMarker
         kind={dayKind(date, record, ctx)}
-        label={ctx.holidays.get(date) ?? (ctx.leaves.has(date) ? LEAVE_TYPE[ctx.leaves.get(date)!.type] : undefined)}
+        label={ctx.holidays.get(date) ?? (ctx.leaves.has(date) ? t.leaveType[ctx.leaves.get(date)!.type] : undefined)}
       />
       {record?.isLate && (
         <Tag color="error" style={{ marginInlineEnd: 0, width: 'fit-content' }}>
-          Late
+          {t.common.late}
         </Tag>
       )}
     </Flex>
@@ -60,19 +63,24 @@ function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx
 }
 
 function MonthHeader({ month, onMonthChange }: { month: Dayjs; onMonthChange: (month: Dayjs) => void }) {
+  const t = useT()
   return (
     <Flex justify="space-between" align="center" wrap gap={12} style={{ paddingBottom: 12 }}>
       <Flex align="center" gap={8}>
         <Button
           icon={<LeftOutlined />}
-          aria-label="Previous month"
+          aria-label={t.common.previousMonth}
           onClick={() => onMonthChange(month.subtract(1, 'month'))}
         />
         <Typography.Title level={4} style={{ margin: 0, minWidth: 170, textAlign: 'center' }}>
           {month.format('MMMM YYYY')}
         </Typography.Title>
-        <Button icon={<RightOutlined />} aria-label="Next month" onClick={() => onMonthChange(month.add(1, 'month'))} />
-        <Button onClick={() => onMonthChange(dayjs())}>Today</Button>
+        <Button
+          icon={<RightOutlined />}
+          aria-label={t.common.nextMonth}
+          onClick={() => onMonthChange(month.add(1, 'month'))}
+        />
+        <Button onClick={() => onMonthChange(dayjs())}>{t.common.today}</Button>
       </Flex>
       <Flex gap={12} wrap align="center">
         {LEGEND.map((kind) => (
@@ -104,16 +112,17 @@ function DayDetail({
   ctx: CalendarContext
   allowCorrection?: boolean
 }) {
+  const t = useT()
   const [correcting, setCorrecting] = useState(false)
   const leave = ctx.leaves.get(date)
   if (!record) {
     return (
       <Typography.Paragraph type="secondary">
         {ctx.holidays.has(date)
-          ? `Public holiday: ${ctx.holidays.get(date)}.`
+          ? t.detail.publicHoliday(ctx.holidays.get(date)!)
           : leave
-            ? `${LEAVE_TYPE[leave.type]}: ${leave.reason}`
-            : 'No attendance was recorded on this day.'}
+            ? `${t.leaveType[leave.type]}: ${leave.reason}`
+            : t.detail.noRecord}
       </Typography.Paragraph>
     )
   }
@@ -123,10 +132,10 @@ function DayDetail({
         <Alert
           type="warning"
           showIcon
-          title="No clock-out was recorded on this day"
+          title={t.detail.missingClockOut}
           action={
             <Button size="small" onClick={() => setCorrecting(true)}>
-              Request correction
+              {t.detail.requestCorrection}
             </Button>
           }
         />
@@ -139,10 +148,11 @@ function DayDetail({
 
 /** Month view with clock-in/out times per day; absences, holidays and days off are marked, a click opens the details. */
 export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading, allowCorrection }: Props) {
+  const t = useT()
   const [selected, setSelected] = useState<string | null>(null)
   const byDate = new Map(records?.map((r) => [r.attendanceDate, r]))
   const selectedRecord = selected ? byDate.get(selected) : undefined
-  const selectedKind = selected ? DAY_KIND[dayKind(selected, selectedRecord, ctx)] : null
+  const selectedKind = selected ? dayKind(selected, selectedRecord, ctx) : null
 
   return (
     <Spin spinning={!!loading}>
@@ -164,7 +174,10 @@ export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading
         onClose={() => setSelected(null)}
         title={selected && formatDate(selected)}
         size={420}
-        extra={selectedKind?.label && <Tag color={selectedKind.color}>{selectedKind.label}</Tag>}
+        extra={
+          selectedKind &&
+          t.dayKind[selectedKind] && <Tag color={DAY_KIND_COLOR[selectedKind]}>{t.dayKind[selectedKind]}</Tag>
+        }
       >
         {selected && (
           <DayDetail

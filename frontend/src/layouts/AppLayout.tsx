@@ -13,11 +13,27 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar, Badge, Button, Dropdown, Flex, Grid, Layout, Menu, Spin, Tag, Typography, type MenuProps } from 'antd'
+import {
+  Avatar,
+  Badge,
+  Button,
+  Dropdown,
+  Flex,
+  Grid,
+  Layout,
+  Menu,
+  Spin,
+  Tag,
+  theme,
+  Typography,
+  type MenuProps,
+} from 'antd'
 import { Suspense, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { PreferenceControls } from '../components/PreferenceControls'
+import { useT } from '../i18n/preferences'
 
 const { Header, Sider, Content } = Layout
 
@@ -32,6 +48,7 @@ export function Brand({
   tagline?: boolean
   iconOnly?: boolean
 }) {
+  const t = useT()
   return (
     <Flex align="center" gap={10}>
       <img src="/favicon.svg" alt="HRIS" width={size} height={size} />
@@ -41,7 +58,7 @@ export function Brand({
         </Typography.Text>
         {tagline && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Human Resource Information System
+            {t.app.tagline}
           </Typography.Text>
         )}
       </Flex>
@@ -50,6 +67,8 @@ export function Brand({
 }
 
 export function AppLayout() {
+  const t = useT()
+  const { token } = theme.useToken()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -77,19 +96,19 @@ export function AppLayout() {
 
   const sections = [
     {
-      label: 'Attendance',
+      label: t.nav.attendance,
       items: [
-        { key: '/attendance', icon: <CalendarOutlined />, label: 'My Attendance' },
-        { key: '/requests', icon: <SolutionOutlined />, label: 'My Requests' },
+        { key: '/attendance', icon: <CalendarOutlined />, label: t.nav.myAttendance },
+        { key: '/requests', icon: <SolutionOutlined />, label: t.nav.myRequests },
       ],
     },
     ...(isAdmin
       ? [
           {
-            label: 'HR Admin',
+            label: t.nav.hrAdmin,
             items: [
-              { key: '/admin/employees', icon: <TeamOutlined />, label: 'Employees' },
-              { key: '/admin/attendance', icon: <FileSearchOutlined />, label: 'Attendance Report' },
+              { key: '/admin/employees', icon: <TeamOutlined />, label: t.nav.employees },
+              { key: '/admin/attendance', icon: <FileSearchOutlined />, label: t.nav.attendanceReport },
               {
                 key: '/admin/approvals',
                 icon: (
@@ -99,11 +118,11 @@ export function AppLayout() {
                 ),
                 label: (
                   <Flex justify="space-between" align="center">
-                    Approvals <Badge count={pending} size="small" />
+                    {t.nav.approvals} <Badge count={pending} size="small" />
                   </Flex>
                 ),
               },
-              { key: '/admin/work-schedule', icon: <ScheduleOutlined />, label: 'Work Schedule' },
+              { key: '/admin/work-schedule', icon: <ScheduleOutlined />, label: t.nav.workSchedule },
             ],
           },
         ]
@@ -111,7 +130,7 @@ export function AppLayout() {
   ]
   // Folded to icons, group titles would be cut off, so a divider separates the sections instead.
   const items: MenuProps['items'] = [
-    { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
+    { key: '/', icon: <DashboardOutlined />, label: t.nav.dashboard },
     ...sections.flatMap((section): NonNullable<MenuProps['items']> =>
       collapsed
         ? [{ type: 'divider' as const }, ...section.items]
@@ -134,7 +153,7 @@ export function AppLayout() {
         theme="light"
         // On small screens the menu floats over the page instead of squeezing it.
         style={{
-          borderRight: '1px solid #f0f0f0',
+          borderRight: `1px solid ${token.colorBorderSecondary}`,
           ...(!desktop && { position: 'fixed', insetBlock: 0, left: 0, zIndex: 100, overflow: 'auto' }),
         }}
       >
@@ -159,43 +178,58 @@ export function AppLayout() {
         />
       )}
       <Layout>
-        <Header style={{ background: '#fff', borderBottom: '1px solid #f0f0f0', padding: '0 24px' }}>
+        <Header
+          style={{
+            background: token.colorBgContainer,
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            padding: '0 24px',
+          }}
+        >
           <Flex justify="space-between" align="center" style={{ height: '100%' }}>
             <Button
               type="text"
               icon={desktop ? collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined /> : <MenuOutlined />}
-              aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
-              title={collapsed ? 'Expand menu' : 'Collapse menu'}
+              aria-label={collapsed ? t.app.expandMenu : t.app.collapseMenu}
+              title={collapsed ? t.app.expandMenu : t.app.collapseMenu}
               onClick={toggle}
             />
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: [
-                  { key: 'profile', icon: <UserOutlined />, label: 'My profile' },
-                  { type: 'divider' },
-                  { key: 'logout', icon: <LogoutOutlined />, label: 'Sign out', danger: true },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'profile') return go('/profile')
-                  logout()
-                  navigate('/login', { replace: true })
-                },
-              }}
-            >
-              <Flex align="center" gap={10} style={{ cursor: 'pointer' }} role="button" aria-label="Account menu">
-                <Avatar style={{ background: '#1d4ed8' }} icon={<UserOutlined />} />
-                {screens.sm && (
-                  <Flex vertical style={{ lineHeight: 1.3 }}>
-                    <Typography.Text strong>{user?.fullName}</Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {user?.position}
-                    </Typography.Text>
-                  </Flex>
-                )}
-                <Tag color={isAdmin ? 'blue' : 'default'}>{isAdmin ? 'Admin HRD' : 'Employee'}</Tag>
-              </Flex>
-            </Dropdown>
+            <Flex align="center" gap={16}>
+              <PreferenceControls />
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'profile', icon: <UserOutlined />, label: t.app.myProfile },
+                    { type: 'divider' },
+                    { key: 'logout', icon: <LogoutOutlined />, label: t.app.signOut, danger: true },
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'profile') return go('/profile')
+                    logout()
+                    navigate('/login', { replace: true })
+                  },
+                }}
+              >
+                <Flex
+                  align="center"
+                  gap={10}
+                  style={{ cursor: 'pointer' }}
+                  role="button"
+                  aria-label={t.app.accountMenu}
+                >
+                  <Avatar style={{ background: '#1d4ed8' }} icon={<UserOutlined />} />
+                  {screens.sm && (
+                    <Flex vertical style={{ lineHeight: 1.3 }}>
+                      <Typography.Text strong>{user?.fullName}</Typography.Text>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        {user?.position}
+                      </Typography.Text>
+                    </Flex>
+                  )}
+                  <Tag color={isAdmin ? 'blue' : 'default'}>{t.roles[isAdmin ? 'ADMIN' : 'EMPLOYEE']}</Tag>
+                </Flex>
+              </Dropdown>
+            </Flex>
           </Flex>
         </Header>
         <Content style={{ padding: 24, maxWidth: 1280, width: '100%', margin: '0 auto' }}>

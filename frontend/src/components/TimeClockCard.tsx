@@ -27,23 +27,41 @@ import {
 import { useState } from 'react'
 import { api, errorMessage } from '../api/client'
 import { useSchedule } from '../api/queries'
+import type { Dictionary } from '../i18n/en'
+import { useT } from '../i18n/preferences'
 import { CameraCapture } from './CameraCapture'
 import { formatMinutes, formatTime, liveDurations } from './format'
 import { LiveClock, useNow } from './LiveClock'
 import { PhotoPreview } from './PhotoPreview'
-import { useGeolocation } from './useGeolocation'
+import { useGeolocation, type LocationState } from './useGeolocation'
 
 type Status = 'idle' | 'working' | 'break' | 'done'
 
-const STATUS: Record<Status, { color: string; label: string }> = {
-  idle: { color: 'default', label: 'Not clocked in' },
-  working: { color: 'processing', label: 'Working' },
-  break: { color: 'warning', label: 'On break' },
-  done: { color: 'success', label: 'Clocked out' },
+const STATUS_COLOR: Record<Status, string> = {
+  idle: 'default',
+  working: 'processing',
+  break: 'warning',
+  done: 'success',
+}
+
+function LocationNote({ geo, t }: { geo: LocationState; t: Dictionary }) {
+  const reasons = {
+    denied: t.timeClock.locationDenied,
+    failed: t.timeClock.locationFailed,
+    unsupported: t.timeClock.locationUnsupported,
+  }
+  return (
+    <Typography.Text type={geo.status === 'ready' ? 'success' : 'secondary'}>
+      <EnvironmentOutlined /> {geo.status === 'locating' && t.timeClock.locating}
+      {geo.status === 'ready' && t.timeClock.locationCaptured(String(geo.location.accuracy ?? '?'))}
+      {geo.status === 'unavailable' && t.timeClock.locationUnavailable(reasons[geo.reason])}
+    </Typography.Text>
+  )
 }
 
 /** Today's time clock: clock in, take breaks and clock out, with live work and break totals. */
 export function TimeClockCard() {
+  const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const now = useNow(15_000)
@@ -76,7 +94,7 @@ export function TimeClockCard() {
       return photoAction === 'clock-in' ? api.clockIn(photo!, location, notes.trim()) : api.clockOut(photo!, location)
     },
     onSuccess: () => {
-      done(photoAction === 'clock-in' ? 'Clocked in. Have a productive day!' : 'Clocked out. Great work today!')
+      done(photoAction === 'clock-in' ? t.timeClock.clockedIn : t.timeClock.clockedOut)
       closeModal()
     },
     onError: (err) => message.error(errorMessage(err)),
@@ -84,22 +102,22 @@ export function TimeClockCard() {
 
   const toggleBreak = useMutation({
     mutationFn: () => (status === 'break' ? api.endBreak() : api.startBreak()),
-    onSuccess: () => done(status === 'break' ? 'Welcome back!' : 'Enjoy your break'),
+    onSuccess: () => done(status === 'break' ? t.timeClock.welcomeBack : t.timeClock.enjoyBreak),
     onError: (err) => message.error(errorMessage(err)),
   })
 
   return (
     <Card
-      title="Time clock"
-      extra={<Tag color={STATUS[status].color}>{STATUS[status].label}</Tag>}
+      title={t.timeClock.title}
+      extra={<Tag color={STATUS_COLOR[status]}>{t.timeClock.status[status]}</Tag>}
       style={{ height: '100%' }}
     >
       <Flex justify="space-between" align="flex-end" wrap gap={16}>
         <LiveClock />
         {schedule.data && (
           <Typography.Text type="secondary">
-            <InfoCircleOutlined /> Work starts at {schedule.data.workStartTime}
-            {schedule.data.lateToleranceMinutes > 0 && ` (+${schedule.data.lateToleranceMinutes} min tolerance)`}
+            <InfoCircleOutlined /> {t.timeClock.workStarts(schedule.data.workStartTime)}
+            {schedule.data.lateToleranceMinutes > 0 && t.timeClock.tolerance(schedule.data.lateToleranceMinutes)}
           </Typography.Text>
         )}
       </Flex>
@@ -111,24 +129,26 @@ export function TimeClockCard() {
         <>
           <Row gutter={[16, 16]}>
             <Col xs={12} sm={6}>
-              <Statistic title="Clock in" value={formatTime(record?.clockInAt)} />
-              {record?.isLate && <Tag color="error">Late</Tag>}
+              <Statistic title={t.common.clockIn} value={formatTime(record?.clockInAt)} />
+              {record?.isLate && <Tag color="error">{t.common.late}</Tag>}
             </Col>
             <Col xs={12} sm={6}>
-              <Statistic title="Clock out" value={formatTime(record?.clockOutAt)} />
+              <Statistic title={t.common.clockOut} value={formatTime(record?.clockOutAt)} />
             </Col>
             <Col xs={12} sm={6}>
-              <Statistic title="Break" value={live ? formatMinutes(live.breakMinutes) : '-'} />
+              <Statistic title={t.common.break} value={live ? formatMinutes(live.breakMinutes) : '-'} />
             </Col>
             <Col xs={12} sm={6}>
-              <Statistic title="Work time" value={live ? formatMinutes(live.workMinutes) : '-'} />
+              <Statistic title={t.common.workTime} value={live ? formatMinutes(live.workMinutes) : '-'} />
             </Col>
           </Row>
 
           {record && (
             <Flex gap={16} style={{ marginTop: 16 }} align="center" wrap>
-              <PhotoPreview file={record.clockInPhoto} label="Clock-in" size={56} />
-              {record.clockOutPhoto && <PhotoPreview file={record.clockOutPhoto} label="Clock-out" size={56} />}
+              <PhotoPreview file={record.clockInPhoto} label={t.timeClock.clockInPhoto} size={56} />
+              {record.clockOutPhoto && (
+                <PhotoPreview file={record.clockOutPhoto} label={t.timeClock.clockOutPhoto} size={56} />
+              )}
               {record.notes && (
                 <Typography.Text type="secondary" style={{ flex: 1, minWidth: 160 }}>
                   “{record.notes}”
@@ -146,7 +166,7 @@ export function TimeClockCard() {
                 icon={<LoginOutlined />}
                 onClick={() => setPhotoAction('clock-in')}
               >
-                Clock in
+                {t.common.clockIn}
               </Button>
             )}
             {(status === 'working' || status === 'break') && (
@@ -158,16 +178,16 @@ export function TimeClockCard() {
                   loading={toggleBreak.isPending}
                   onClick={() => toggleBreak.mutate()}
                 >
-                  {status === 'break' ? 'End break' : 'Take a break'}
+                  {status === 'break' ? t.timeClock.endBreak : t.timeClock.takeBreak}
                 </Button>
                 <Button size="large" block danger icon={<LogoutOutlined />} onClick={() => setPhotoAction('clock-out')}>
-                  Clock out
+                  {t.common.clockOut}
                 </Button>
               </Flex>
             )}
             {status === 'done' && (
               <Flex justify="center" gap={8} align="center">
-                <CheckCircleTwoTone twoToneColor="#16a34a" /> You are done for today. See you tomorrow!
+                <CheckCircleTwoTone twoToneColor="#16a34a" /> {t.timeClock.doneForToday}
               </Flex>
             )}
           </div>
@@ -175,39 +195,36 @@ export function TimeClockCard() {
       )}
 
       <Modal
-        title={photoAction === 'clock-in' ? 'Clock in' : 'Clock out'}
+        title={photoAction === 'clock-in' ? t.common.clockIn : t.common.clockOut}
         open={!!photoAction}
         onCancel={closeModal}
         onOk={() => submitPhoto.mutate()}
-        okText={photoAction === 'clock-in' ? 'Submit clock-in' : 'Submit clock-out'}
+        okText={photoAction === 'clock-in' ? t.timeClock.submitClockIn : t.timeClock.submitClockOut}
+        cancelText={t.common.cancel}
         okButtonProps={{ disabled: !photo, loading: submitPhoto.isPending }}
         destroyOnHidden
         width={520}
       >
         <Form layout="vertical">
           <Form.Item
-            label="Photo proof of working from home"
+            label={t.timeClock.photoProof}
             required
-            extra={status === 'break' ? 'Your current break will end automatically.' : undefined}
+            extra={status === 'break' ? t.timeClock.breakWillEnd : undefined}
           >
             <CameraCapture value={photo} onChange={setPhoto} />
           </Form.Item>
-          <Form.Item label="Location (optional)">
-            <Typography.Text type={geo.status === 'ready' ? 'success' : 'secondary'}>
-              <EnvironmentOutlined /> {geo.status === 'locating' && 'Getting your location…'}
-              {geo.status === 'ready' && `Location captured (±${geo.location.accuracy ?? '?'} m)`}
-              {geo.status === 'unavailable' && `${geo.reason}. You can still continue.`}
-            </Typography.Text>
+          <Form.Item label={t.timeClock.location}>
+            <LocationNote geo={geo} t={t} />
           </Form.Item>
           {photoAction === 'clock-in' && (
-            <Form.Item label="Notes (optional)">
+            <Form.Item label={t.timeClock.notesOptional}>
               <Input.TextArea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 maxLength={255}
                 showCount
                 rows={2}
-                placeholder="e.g. Working on sprint tasks"
+                placeholder={t.timeClock.notesPlaceholder}
               />
             </Form.Item>
           )}
