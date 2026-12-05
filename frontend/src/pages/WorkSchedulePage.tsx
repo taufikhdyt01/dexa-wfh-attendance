@@ -9,6 +9,7 @@ import {
   DatePicker,
   Flex,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -129,6 +130,7 @@ function HolidayList() {
   const t = useT()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
+  const wide = Grid.useBreakpoint().md
   const [year, setYear] = useState(dayjs().year())
   const [editing, setEditing] = useState<Holiday | 'new' | null>(null)
   const holidays = useHolidays(`${year}-01-01`, `${year}-12-31`)
@@ -145,24 +147,24 @@ function HolidayList() {
     onError: (err) => message.error(errorMessage(err)),
   })
 
+  const controls = (
+    <Flex gap={8}>
+      <Select
+        value={year}
+        onChange={setYear}
+        options={[-1, 0, 1].map((d) => ({ value: dayjs().year() + d, label: dayjs().year() + d }))}
+        style={{ width: 96 }}
+      />
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
+        {t.schedule.addHoliday}
+      </Button>
+    </Flex>
+  )
+
   return (
-    <Card
-      title={t.schedule.holidays}
-      extra={
-        <Flex gap={8}>
-          <Select
-            value={year}
-            onChange={setYear}
-            options={[-1, 0, 1].map((d) => ({ value: dayjs().year() + d, label: dayjs().year() + d }))}
-            style={{ width: 96 }}
-          />
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
-            {t.schedule.addHoliday}
-          </Button>
-        </Flex>
-      }
-      styles={{ body: { padding: 0 } }}
-    >
+    // On phones the controls move into the body so the card title is not cut off.
+    <Card title={t.schedule.holidays} extra={wide && controls} styles={{ body: { padding: 0 } }}>
+      {!wide && <div style={{ padding: 16 }}>{controls}</div>}
       <Table<Holiday>
         rowKey="id"
         loading={holidays.isFetching}

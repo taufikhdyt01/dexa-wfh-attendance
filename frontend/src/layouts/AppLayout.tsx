@@ -232,7 +232,7 @@ export function AppLayout() {
             </Flex>
           </Flex>
         </Header>
-        <Content style={{ padding: 24, maxWidth: 1280, width: '100%', margin: '0 auto' }}>
+        <Content style={{ padding: screens.md ? 24 : 16, maxWidth: 1280, width: '100%', margin: '0 auto' }}>
           <Suspense fallback={<Spin style={{ display: 'block', marginTop: 64 }} />}>
             <Outlet />
           </Suspense>

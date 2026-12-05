@@ -8,7 +8,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Avatar, Button, Card, Col, Flex, Row, Statistic, Tag, Typography } from 'antd'
+import { Alert, Avatar, Button, Card, Col, Flex, Grid, Row, Statistic, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
@@ -102,6 +102,7 @@ function TeamOverview() {
   const t = useT()
   const dashboard = useQuery({ queryKey: ['dashboard', 'admin'], queryFn: api.adminDashboard, refetchInterval: 60_000 })
   const d = dashboard.data
+  const compact = !Grid.useBreakpoint().md
   const stats = [
     { title: t.dashboard.activeEmployees, value: d?.totalEmployees, icon: <TeamOutlined />, color: '#1d4ed8' },
     { title: t.dashboard.clockedIn, value: d?.clockedIn, icon: <LoginOutlined />, color: '#16a34a' },
@@ -139,9 +140,9 @@ function TeamOverview() {
       <Row gutter={[16, 16]}>
         {stats.map((s) => (
           <Col key={s.title} xs={12} md={8} xl={4}>
-            <Card loading={dashboard.isPending} style={{ height: '100%' }}>
-              <Flex align="center" gap={16}>
-                <Avatar size={44} icon={s.icon} style={{ background: `${s.color}1a`, color: s.color }} />
+            <Card loading={dashboard.isPending} size={compact ? 'small' : undefined} style={{ height: '100%' }}>
+              <Flex align="center" gap={compact ? 10 : 16}>
+                <Avatar size={compact ? 36 : 44} icon={s.icon} style={{ background: `${s.color}1a`, color: s.color }} />
                 <Statistic title={s.title} value={s.value ?? 0} />
               </Flex>
             </Card>

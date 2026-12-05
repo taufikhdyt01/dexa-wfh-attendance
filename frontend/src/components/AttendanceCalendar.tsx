@@ -1,5 +1,18 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
-import { Alert, Badge, Button, Calendar, Drawer, Flex, Spin, Tag, Typography } from 'antd'
+import {
+  Alert,
+  Badge,
+  Button,
+  Calendar,
+  Drawer,
+  Flex,
+  Grid,
+  Spin,
+  Tag,
+  theme,
+  Typography,
+  type GlobalToken,
+} from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import type { Attendance } from '../api/types'
@@ -40,8 +53,40 @@ function KindMarker({ kind, label }: { kind: DayKind; label?: string }) {
   return BADGE[kind] ? <Badge status={BADGE[kind]} text={<span style={small}>{t.dayKind[kind]}</span>} /> : null
 }
 
-function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx: CalendarContext }) {
+/** Dot colours for the compact (phone) calendar, matching the legend's badges and tags. */
+const dotColors = (token: GlobalToken): Partial<Record<DayKind, string>> => ({
+  present: token.colorSuccess,
+  working: token.colorPrimary,
+  incomplete: token.colorWarning,
+  absent: token.colorError,
+  holiday: token.purple6,
+  leave: token.cyan6,
+})
+
+function DayCell({
+  date,
+  record,
+  ctx,
+  compact,
+}: {
+  date: string
+  record?: Attendance
+  ctx: CalendarContext
+  compact: boolean
+}) {
   const t = useT()
+  const { token } = theme.useToken()
+  if (compact) {
+    const color = dotColors(token)[dayKind(date, record, ctx)]
+    return (
+      <Flex justify="center" gap={3} style={{ paddingTop: 4 }}>
+        {color && <span style={{ width: 8, height: 8, borderRadius: 4, background: color }} />}
+        {record?.isLate && (
+          <span style={{ width: 8, height: 8, borderRadius: 4, border: `2px solid ${token.colorError}` }} />
+        )}
+      </Flex>
+    )
+  }
   return (
     <Flex vertical gap={2} style={{ ...small, lineHeight: 1.4 }}>
       {record && (
@@ -149,6 +194,8 @@ function DayDetail({
 /** Month view with clock-in/out times per day; absences, holidays and days off are marked, a click opens the details. */
 export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading, allowCorrection }: Props) {
   const t = useT()
+  // Phones get coloured dots instead of text; tapping a day still opens the full details.
+  const compact = !Grid.useBreakpoint().md
   const [selected, setSelected] = useState<string | null>(null)
   const byDate = new Map(records?.map((r) => [r.attendanceDate, r]))
   const selectedRecord = selected ? byDate.get(selected) : undefined
@@ -165,7 +212,9 @@ export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading
         cellRender={(date, info) => {
           if (info.type !== 'date') return info.originNode
           const key = date.format('YYYY-MM-DD')
-          return date.isSame(month, 'month') ? <DayCell date={key} record={byDate.get(key)} ctx={ctx} /> : null
+          return date.isSame(month, 'month') ? (
+            <DayCell date={key} record={byDate.get(key)} ctx={ctx} compact={compact} />
+          ) : null
         }}
         headerRender={() => <MonthHeader month={month} onMonthChange={onMonthChange} />}
       />

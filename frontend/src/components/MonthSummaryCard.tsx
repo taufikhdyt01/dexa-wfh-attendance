@@ -28,7 +28,7 @@ export function MonthSummaryCard({
     <Card title={title} loading={loading} style={{ height: '100%' }}>
       <Row gutter={[16, 20]}>
         {items.map((item) => (
-          <Col key={item.title} flex="1 1 150px">
+          <Col key={item.title} flex="1 1 110px">
             <Statistic
               title={item.title}
               value={item.value}

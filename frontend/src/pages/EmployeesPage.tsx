@@ -75,6 +75,7 @@ export function EmployeesPage() {
     {
       title: t.employees.position,
       key: 'position',
+      responsive: ['md'],
       render: (_, e) => (
         <Flex vertical>
           <span>{e.position}</span>
@@ -84,7 +85,13 @@ export function EmployeesPage() {
         </Flex>
       ),
     },
-    { title: t.employees.phone, dataIndex: 'phone', render: (v: string | null) => v || '-', width: 140 },
+    {
+      title: t.employees.phone,
+      responsive: ['md'],
+      dataIndex: 'phone',
+      render: (v: string | null) => v || '-',
+      width: 140,
+    },
     {
       title: t.employees.role,
       dataIndex: 'role',

@@ -115,10 +115,11 @@ function MyLeaves() {
   const columns: TableProps<LeaveRequest>['columns'] = [
     { title: t.common.type, dataIndex: 'type', width: 130, render: (type: LeaveType) => t.leaveType[type] },
     { title: t.common.dates, key: 'dates', render: (_, r) => <DateRangeText start={r.startDate} end={r.endDate} /> },
-    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
+    { title: t.common.reason, responsive: ['md'], dataIndex: 'reason', ellipsis: true },
     statusColumn<LeaveRequest>(t),
     {
       title: t.requests.submitted,
+      responsive: ['md'],
       dataIndex: 'createdAt',
       width: 130,
       render: (d: string) => dayjs(d).format('D MMM YYYY'),
@@ -158,7 +159,7 @@ function MyCorrections() {
     { title: t.common.date, dataIndex: 'attendanceDate', width: 150, render: formatDate },
     { title: t.common.clockIn, dataIndex: 'clockInAt', width: 90, render: formatTime },
     { title: t.requests.requestedClockOut, dataIndex: 'requestedClockOutAt', width: 170, render: formatTime },
-    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
+    { title: t.common.reason, responsive: ['md'], dataIndex: 'reason', ellipsis: true },
     statusColumn<Correction>(t),
     cancelColumn<Correction>(t, cancel.mutateAsync),
   ]

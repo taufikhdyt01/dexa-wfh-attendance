@@ -63,6 +63,7 @@ export function AttendanceTable({ result, loading, showEmployee, onPageChange }:
     {
       title: t.common.break,
       key: 'break',
+      responsive: ['md'],
       width: 110,
       render: (_, row) => (row.breaks.length ? `${formatMinutes(row.breakMinutes)} (${row.breaks.length}x)` : '-'),
     },
@@ -70,6 +71,7 @@ export function AttendanceTable({ result, loading, showEmployee, onPageChange }:
     {
       title: t.common.photos,
       key: 'photos',
+      responsive: ['md'],
       width: 130,
       render: (_, row) => (
         <Flex gap={8}>
@@ -78,7 +80,13 @@ export function AttendanceTable({ result, loading, showEmployee, onPageChange }:
         </Flex>
       ),
     },
-    { title: t.common.notes, dataIndex: 'notes', ellipsis: true, render: (v: string | null) => v || '-' },
+    {
+      title: t.common.notes,
+      responsive: ['md'],
+      dataIndex: 'notes',
+      ellipsis: true,
+      render: (v: string | null) => v || '-',
+    },
   ]
 
   return (

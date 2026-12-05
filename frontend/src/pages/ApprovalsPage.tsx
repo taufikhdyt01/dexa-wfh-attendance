@@ -1,6 +1,6 @@
 import { CheckOutlined, CloseOutlined, FieldTimeOutlined, SolutionOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Badge, Button, Card, Flex, Segmented, Select, Table, Typography, type TableProps } from 'antd'
+import { App, Badge, Button, Card, Flex, Grid, Segmented, Select, Table, Typography, type TableProps } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { api, errorMessage } from '../api/client'
 import type {
@@ -97,11 +97,14 @@ function decisionColumn<T extends { id: number; status: RequestStatus; reviewNot
   t: Dictionary,
   open: (target: ReviewTarget) => void,
   describe: (row: T) => string,
+  compact: boolean,
 ) {
   return {
     title: t.common.status,
     key: 'decision',
-    width: 220,
+    // Pinned so the actions stay visible when the table scrolls sideways on a phone.
+    fixed: 'right' as const,
+    width: compact ? 104 : 220,
     render: (_: unknown, row: T) =>
       row.status === 'PENDING' ? (
         <Flex gap={8}>
@@ -109,17 +112,19 @@ function decisionColumn<T extends { id: number; status: RequestStatus; reviewNot
             size="small"
             type="primary"
             icon={<CheckOutlined />}
+            aria-label={t.common.approve}
             onClick={() => open({ id: row.id, status: 'APPROVED', title: t.approvals.approveTitle(describe(row)) })}
           >
-            {t.common.approve}
+            {!compact && t.common.approve}
           </Button>
           <Button
             size="small"
             danger
             icon={<CloseOutlined />}
+            aria-label={t.common.reject}
             onClick={() => open({ id: row.id, status: 'REJECTED', title: t.approvals.rejectTitle(describe(row)) })}
           >
-            {t.common.reject}
+            {!compact && t.common.reject}
           </Button>
         </Flex>
       ) : (
@@ -173,29 +178,34 @@ function RequestTable<T extends { id: number }>({
 
 function LeaveApprovals({ status }: { status?: RequestStatus }) {
   const t = useT()
+  const compact = !Grid.useBreakpoint().md
   const review = useReview(api.reviewLeave, 'leaves')
   const name = (r: LeaveRequest) => r.employee?.fullName ?? t.common.employee
   const columns: TableProps<LeaveRequest>['columns'] = [
     employeeColumn(t),
     { title: t.common.type, dataIndex: 'type', width: 120, render: (type: LeaveType) => t.leaveType[type] },
     { title: t.common.dates, key: 'dates', render: (_, r) => <DateRangeText start={r.startDate} end={r.endDate} /> },
-    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
-    decisionColumn<LeaveRequest>(t, review.open, (r) => t.approvals.leaveFor(t.leaveType[r.type], name(r))),
+    { title: t.common.reason, responsive: ['md'], dataIndex: 'reason', ellipsis: true },
+    decisionColumn<LeaveRequest>(t, review.open, (r) => t.approvals.leaveFor(t.leaveType[r.type], name(r)), compact),
   ]
   return <RequestTable queryKey="leaves" load={api.allLeaves} columns={columns} status={status} modal={review.modal} />
 }
 
 function CorrectionApprovals({ status }: { status?: RequestStatus }) {
   const t = useT()
+  const compact = !Grid.useBreakpoint().md
   const review = useReview(api.reviewCorrection, 'corrections')
   const columns: TableProps<Correction>['columns'] = [
     employeeColumn(t),
     { title: t.common.date, dataIndex: 'attendanceDate', width: 140, render: formatDate },
     { title: t.common.clockIn, dataIndex: 'clockInAt', width: 90, render: formatTime },
     { title: t.requests.requestedClockOut, dataIndex: 'requestedClockOutAt', width: 160, render: formatTime },
-    { title: t.common.reason, dataIndex: 'reason', ellipsis: true },
-    decisionColumn<Correction>(t, review.open, (r) =>
-      t.approvals.clockOutFor(r.employee?.fullName ?? t.common.employee),
+    { title: t.common.reason, responsive: ['md'], dataIndex: 'reason', ellipsis: true },
+    decisionColumn<Correction>(
+      t,
+      review.open,
+      (r) => t.approvals.clockOutFor(r.employee?.fullName ?? t.common.employee),
+      compact,
     ),
   ]
   return (
