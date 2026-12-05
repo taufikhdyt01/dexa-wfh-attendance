@@ -1,7 +1,6 @@
 import {
   CreateEmployeeDto,
   EmployeeView,
-  env,
   ListEmployeesQueryDto,
   Paginated,
   Role,
@@ -22,26 +21,34 @@ export class EmployeeService implements OnApplicationBootstrap {
 
   constructor(@InjectRepository(Employee) private readonly employees: Repository<Employee>) {}
 
+  /** Creates the first accounts from SEED_* env vars when the table is empty; credentials never live in code. */
   async onApplicationBootstrap() {
     if (await this.employees.count({ withDeleted: true })) return;
+    const { SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_EMPLOYEE_EMAIL, SEED_EMPLOYEE_PASSWORD } = process.env;
+    if (!SEED_ADMIN_EMAIL || !SEED_ADMIN_PASSWORD) {
+      this.logger.warn('No employees yet and SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD are not set: skipping seed');
+      return;
+    }
     await this.create({
       employeeCode: 'ADM001',
       fullName: 'Admin HRD',
-      email: env('SEED_ADMIN_EMAIL', 'admin@dexa.local'),
-      password: env('SEED_ADMIN_PASSWORD', 'Admin123!'),
+      email: SEED_ADMIN_EMAIL,
+      password: SEED_ADMIN_PASSWORD,
       role: Role.ADMIN,
       position: 'HR Manager',
       department: 'Human Resources',
     });
-    await this.create({
-      employeeCode: 'EMP001',
-      fullName: 'Budi Santoso',
-      email: env('SEED_EMPLOYEE_EMAIL', 'budi@dexa.local'),
-      password: env('SEED_EMPLOYEE_PASSWORD', 'Employee123!'),
-      position: 'Software Engineer',
-      department: 'Information Technology',
-    });
-    this.logger.log('Seeded default admin and employee accounts');
+    if (SEED_EMPLOYEE_EMAIL && SEED_EMPLOYEE_PASSWORD) {
+      await this.create({
+        employeeCode: 'EMP001',
+        fullName: 'Budi Santoso',
+        email: SEED_EMPLOYEE_EMAIL,
+        password: SEED_EMPLOYEE_PASSWORD,
+        position: 'Software Engineer',
+        department: 'Information Technology',
+      });
+    }
+    this.logger.log('Seeded initial accounts from SEED_* environment variables');
   }
 
   async create(dto: CreateEmployeeDto): Promise<EmployeeView> {
