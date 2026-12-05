@@ -78,13 +78,24 @@ export function AppLayout() {
         trigger={null}
         width={248}
         theme="light"
-        style={{ borderRight: '1px solid #f0f0f0' }}
+        // On small screens the menu floats over the page instead of squeezing it.
+        style={{
+          borderRight: '1px solid #f0f0f0',
+          ...(!screens.lg && { position: 'fixed', insetBlock: 0, left: 0, zIndex: 100, overflow: 'auto' }),
+        }}
       >
         <div style={{ height: 64, padding: '0 20px', display: 'flex', alignItems: 'center' }}>
           <Brand />
         </div>
         <Menu mode="inline" selectedKeys={[pathname]} items={items} onClick={({ key }) => go(key)} />
       </Sider>
+      {!screens.lg && !collapsed && (
+        <div
+          aria-hidden
+          onClick={() => setCollapsed(true)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)', zIndex: 99 }}
+        />
+      )}
       <Layout>
         <Header style={{ background: '#fff', borderBottom: '1px solid #f0f0f0', padding: '0 24px' }}>
           <Flex justify={screens.lg ? 'flex-end' : 'space-between'} align="center" style={{ height: '100%' }}>
