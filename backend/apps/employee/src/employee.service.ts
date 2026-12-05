@@ -1,0 +1,129 @@
+import {
+  CreateEmployeeDto,
+  EmployeeView,
+  env,
+  ListEmployeesQueryDto,
+  Paginated,
+  Role,
+  rpcError,
+  UpdateEmployeeDto,
+} from '@app/common';
+import { HttpStatus, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { compare, hash } from 'bcryptjs';
+import { FindOptionsWhere, In, Like, Not, Repository } from 'typeorm';
+import { Employee } from './employee.entity';
+
+const BCRYPT_ROUNDS = 10;
+
+@Injectable()
+export class EmployeeService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(EmployeeService.name);
+
+  constructor(@InjectRepository(Employee) private readonly employees: Repository<Employee>) {}
+
+  async onApplicationBootstrap() {
+    if (await this.employees.count({ withDeleted: true })) return;
+    await this.create({
+      employeeCode: 'ADM001',
+      fullName: 'Admin HRD',
+      email: env('SEED_ADMIN_EMAIL', 'admin@dexa.local'),
+      password: env('SEED_ADMIN_PASSWORD', 'Admin123!'),
+      role: Role.ADMIN,
+      position: 'HR Manager',
+      department: 'Human Resources',
+    });
+    await this.create({
+      employeeCode: 'EMP001',
+      fullName: 'Budi Santoso',
+      email: env('SEED_EMPLOYEE_EMAIL', 'budi@dexa.local'),
+      password: env('SEED_EMPLOYEE_PASSWORD', 'Employee123!'),
+      position: 'Software Engineer',
+      department: 'Information Technology',
+    });
+    this.logger.log('Seeded default admin and employee accounts');
+  }
+
+  async create(dto: CreateEmployeeDto): Promise<EmployeeView> {
+    await this.assertUnique(dto);
+    const { password, ...data } = dto;
+    const saved = await this.employees.save(
+      this.employees.create({ ...data, passwordHash: await hash(password, BCRYPT_ROUNDS) }),
+    );
+    return this.findOne(saved.id);
+  }
+
+  async findAll({ page, limit, search, role }: ListEmployeesQueryDto): Promise<Paginated<EmployeeView>> {
+    const base: FindOptionsWhere<Employee> = role ? { role } : {};
+    const term = search?.trim() ? Like(`%${search.trim()}%`) : undefined;
+    const where = term
+      ? [
+          { ...base, fullName: term },
+          { ...base, email: term },
+          { ...base, employeeCode: term },
+        ]
+      : base;
+    const [data, total] = await this.employees.findAndCount({
+      where,
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return { data, total, page, limit };
+  }
+
+  async findOne(id: number): Promise<EmployeeView> {
+    const employee = await this.employees.findOneBy({ id });
+    if (!employee) throw rpcError(HttpStatus.NOT_FOUND, `Employee ${id} not found`);
+    return employee;
+  }
+
+  /** Includes soft-deleted rows so historical attendance still shows who it belonged to. */
+  findByIds(ids: number[]): Promise<EmployeeView[]> {
+    if (!ids.length) return Promise.resolve([]);
+    return this.employees.find({ where: { id: In(ids) }, withDeleted: true });
+  }
+
+  async update(id: number, dto: UpdateEmployeeDto): Promise<EmployeeView> {
+    const employee = await this.findOne(id);
+    await this.assertUnique(dto, id);
+    const { password, ...data } = dto;
+    await this.employees.save({
+      ...employee,
+      ...data,
+      ...(password && { passwordHash: await hash(password, BCRYPT_ROUNDS) }),
+    });
+    return this.findOne(id);
+  }
+
+  async remove(id: number): Promise<{ id: number }> {
+    await this.findOne(id);
+    await this.employees.softDelete(id);
+    return { id };
+  }
+
+  /** Returns the employee when the credentials match an active account; the hash never leaves this service. */
+  async validateCredentials(email: string, password: string): Promise<EmployeeView | null> {
+    const employee = await this.employees
+      .createQueryBuilder('e')
+      .addSelect('e.passwordHash')
+      .where('e.email = :email', { email })
+      .getOne();
+    if (!employee?.isActive || !(await compare(password, employee.passwordHash))) return null;
+    const { passwordHash: _hash, ...view } = employee;
+    return view;
+  }
+
+  private async assertUnique({ email, employeeCode }: UpdateEmployeeDto, exceptId?: number) {
+    const others = exceptId ? { id: Not(exceptId) } : {};
+    const checks = [
+      { field: 'email', where: email && { ...others, email } },
+      { field: 'employeeCode', where: employeeCode && { ...others, employeeCode } },
+    ];
+    for (const { field, where } of checks) {
+      if (where && (await this.employees.exists({ where, withDeleted: true }))) {
+        throw rpcError(HttpStatus.CONFLICT, `${field} is already used by another employee`);
+      }
+    }
+  }
+}
