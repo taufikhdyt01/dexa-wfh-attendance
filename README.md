@@ -1,6 +1,6 @@
 # HRIS: Attendance & Employee Monitoring
 
-[![CI](https://github.com/taufikhdyt01/dexa-wfh-attendance/actions/workflows/ci.yml/badge.svg)](https://github.com/taufikhdyt01/dexa-wfh-attendance/actions/workflows/ci.yml)
+[![CI](https://github.com/taufikhdyt01/hris-wfh-attendance/actions/workflows/ci.yml/badge.svg)](https://github.com/taufikhdyt01/hris-wfh-attendance/actions/workflows/ci.yml)
 
 Fullstack technical test. A small Human Resource Information System where employees record their work-from-home attendance (clock in with a photo, take breaks, clock out, request leave) and HR admins manage employees, working hours and holidays, review requests and monitor attendance (view only).
 

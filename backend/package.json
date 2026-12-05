@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "Dexa WFH attendance backend: API gateway + auth, employee and attendance microservices",
+  "description": "HRIS WFH attendance backend: API gateway + auth, employee and attendance microservices",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
