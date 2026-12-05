@@ -1,7 +1,18 @@
 import axios from 'axios'
-import type { Attendance, AttendanceFilter, Employee, EmployeeInput, Paginated, Role } from './types'
+import type {
+  AdminDashboard,
+  Attendance,
+  AttendanceFilter,
+  DateRange,
+  Employee,
+  EmployeeInput,
+  Holiday,
+  Paginated,
+  Role,
+  WorkSchedule,
+} from './types'
 
-export const TOKEN_KEY = 'wfh.token'
+export const TOKEN_KEY = 'hris.token'
 
 export const http = axios.create({ baseURL: '/api' })
 
@@ -33,10 +44,23 @@ export const photoUrl = (file: string) => `/uploads/${file}`
 
 const data = <T>(promise: Promise<{ data: T }>) => promise.then((res) => res.data)
 
+/** Downloads an authenticated file response using the name the server suggests. */
+async function download(url: string, params: object, fallbackName: string) {
+  const res = await http.get<Blob>(url, { params, responseType: 'blob' })
+  const name = /filename="([^"]+)"/.exec(res.headers['content-disposition'] ?? '')?.[1] ?? fallbackName
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(res.data)
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
 export const api = {
   login: (email: string, password: string) =>
     data(http.post<{ accessToken: string; user: Employee }>('/auth/login', { email, password })),
   me: () => data(http.get<Employee>('/auth/me')),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    data(http.patch('/auth/me/password', { currentPassword, newPassword })),
 
   employees: (params: { page: number; limit: number; search?: string; role?: Role }) =>
     data(http.get<Paginated<Employee>>('/employees', { params })),
@@ -45,10 +69,24 @@ export const api = {
   deleteEmployee: (id: number) => data(http.delete<{ id: number }>(`/employees/${id}`)),
 
   today: () => data(http.get<{ data: Attendance | null }>('/attendance/today')).then((res) => res.data),
-  checkIn: (photo: File, notes?: string) =>
-    data(http.postForm<Attendance>('/attendance/check-in', { photo, ...(notes && { notes }) })),
-  checkOut: (photo: File) => data(http.postForm<Attendance>('/attendance/check-out', { photo })),
+  clockIn: (photo: File, notes?: string) =>
+    data(http.postForm<Attendance>('/attendance/clock-in', { photo, ...(notes && { notes }) })),
+  clockOut: (photo: File) => data(http.postForm<Attendance>('/attendance/clock-out', { photo })),
+  startBreak: () => data(http.post<Attendance>('/attendance/breaks/start')),
+  endBreak: () => data(http.post<Attendance>('/attendance/breaks/end')),
   myAttendance: (params: Omit<AttendanceFilter, 'employeeId'>) =>
     data(http.get<Paginated<Attendance>>('/attendance/me', { params })),
   allAttendance: (params: AttendanceFilter) => data(http.get<Paginated<Attendance>>('/attendance', { params })),
+  exportAttendance: (params: Omit<AttendanceFilter, 'page' | 'limit'>) =>
+    download('/attendance/export', params, 'attendance-report.csv'),
+
+  adminDashboard: () => data(http.get<AdminDashboard>('/dashboard/admin')),
+
+  schedule: () => data(http.get<WorkSchedule>('/work-schedule')),
+  updateSchedule: (input: Omit<WorkSchedule, 'updatedAt'>) => data(http.put<WorkSchedule>('/work-schedule', input)),
+  holidays: (params: DateRange) => data(http.get<Holiday[]>('/work-schedule/holidays', { params })),
+  createHoliday: (input: Omit<Holiday, 'id'>) => data(http.post<Holiday>('/work-schedule/holidays', input)),
+  updateHoliday: (id: number, input: Omit<Holiday, 'id'>) =>
+    data(http.patch<Holiday>(`/work-schedule/holidays/${id}`, input)),
+  deleteHoliday: (id: number) => data(http.delete(`/work-schedule/holidays/${id}`)),
 }

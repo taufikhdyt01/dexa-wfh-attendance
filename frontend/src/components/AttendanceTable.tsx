@@ -1,6 +1,7 @@
 import { Flex, Table, Tag, Typography, type TableProps } from 'antd'
+import dayjs from 'dayjs'
 import type { Attendance, Paginated } from '../api/types'
-import { formatDate, formatDuration, formatTime } from './format'
+import { formatDate, formatMinutes, formatTime, liveDurations } from './format'
 import { PhotoPreview } from './PhotoPreview'
 
 interface Props {
@@ -10,50 +11,63 @@ interface Props {
   onPageChange: (page: number, limit: number) => void
 }
 
-/** Read-only attendance list shared by the employee history and the admin monitoring pages. */
+const employeeColumn: NonNullable<TableProps<Attendance>['columns']>[number] = {
+  title: 'Employee',
+  key: 'employee',
+  render: (_, row) =>
+    row.employee ? (
+      <Flex vertical>
+        <Typography.Text strong>{row.employee.fullName}</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {row.employee.employeeCode} · {row.employee.department}
+        </Typography.Text>
+      </Flex>
+    ) : (
+      <Typography.Text type="secondary">Unknown employee</Typography.Text>
+    ),
+}
+
+/** Read-only attendance list shared by "My attendance" and the admin attendance report. */
 export function AttendanceTable({ result, loading, showEmployee, onPageChange }: Props) {
   const columns: TableProps<Attendance>['columns'] = [
-    { title: 'Date', dataIndex: 'attendanceDate', render: formatDate, width: 150 },
-    ...(showEmployee
-      ? [
-          {
-            title: 'Employee',
-            key: 'employee',
-            render: (_: unknown, row: Attendance) =>
-              row.employee ? (
-                <Flex vertical>
-                  <Typography.Text strong>{row.employee.fullName}</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {row.employee.employeeCode} · {row.employee.department}
-                  </Typography.Text>
-                </Flex>
-              ) : (
-                <Typography.Text type="secondary">Unknown employee</Typography.Text>
-              ),
-          },
-        ]
-      : []),
-    { title: 'Check-in', dataIndex: 'checkInAt', render: formatTime, width: 100 },
+    { title: 'Date', dataIndex: 'attendanceDate', render: formatDate, width: 140 },
+    ...(showEmployee ? [employeeColumn] : []),
     {
-      title: 'Check-out',
-      dataIndex: 'checkOutAt',
+      title: 'Clock in',
+      key: 'clockIn',
       width: 110,
-      render: (value: string | null) => (value ? formatTime(value) : <Tag color="processing">Working</Tag>),
+      render: (_, row) => (
+        <Flex gap={6} align="center">
+          {formatTime(row.clockInAt)}
+          {row.isLate && <Tag color="error">Late</Tag>}
+        </Flex>
+      ),
     },
     {
-      title: 'Duration',
-      key: 'duration',
-      width: 100,
-      render: (_, row) => formatDuration(row.checkInAt, row.checkOutAt),
+      title: 'Clock out',
+      key: 'clockOut',
+      width: 110,
+      render: (_, row) => {
+        if (row.clockOutAt) return formatTime(row.clockOutAt)
+        if (row.attendanceDate !== dayjs().format('YYYY-MM-DD')) return <Tag color="warning">No clock-out</Tag>
+        return liveDurations(row).onBreak ? <Tag color="warning">On break</Tag> : <Tag color="processing">Working</Tag>
+      },
     },
+    {
+      title: 'Break',
+      key: 'break',
+      width: 110,
+      render: (_, row) => (row.breaks.length ? `${formatMinutes(row.breakMinutes)} (${row.breaks.length}x)` : '-'),
+    },
+    { title: 'Work time', dataIndex: 'workMinutes', width: 100, render: formatMinutes },
     {
       title: 'Photos',
       key: 'photos',
-      width: 140,
+      width: 130,
       render: (_, row) => (
         <Flex gap={8}>
-          <PhotoPreview file={row.checkInPhoto} label="In" />
-          <PhotoPreview file={row.checkOutPhoto} label="Out" />
+          <PhotoPreview file={row.clockInPhoto} label="In" />
+          <PhotoPreview file={row.clockOutPhoto} label="Out" />
         </Flex>
       ),
     },
@@ -66,7 +80,7 @@ export function AttendanceTable({ result, loading, showEmployee, onPageChange }:
       columns={columns}
       dataSource={result?.data}
       loading={loading}
-      scroll={{ x: 900 }}
+      scroll={{ x: 1000 }}
       pagination={{
         current: result?.page ?? 1,
         pageSize: result?.limit ?? 10,

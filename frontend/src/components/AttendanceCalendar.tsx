@@ -1,0 +1,127 @@
+import { LeftOutlined, RightOutlined } from '@ant-design/icons'
+import { Badge, Button, Calendar, Drawer, Flex, Spin, Tag, Typography } from 'antd'
+import dayjs, { type Dayjs } from 'dayjs'
+import { useState } from 'react'
+import type { Attendance } from '../api/types'
+import { AttendanceDetail } from './AttendanceDetail'
+import { DAY_KIND, dayKind, type CalendarContext, type DayKind } from './attendance-status'
+import { formatDate, formatTime } from './format'
+
+const BADGE: Partial<Record<DayKind, 'success' | 'processing' | 'warning' | 'error' | 'default'>> = {
+  present: 'success',
+  working: 'processing',
+  incomplete: 'warning',
+  absent: 'error',
+  pending: 'default',
+}
+
+const LEGEND: DayKind[] = ['present', 'working', 'incomplete', 'absent', 'holiday', 'off']
+const small = { fontSize: 12 }
+
+/** Marker for one kind of day, shared by calendar cells and the legend. */
+function KindMarker({ kind, label }: { kind: DayKind; label?: string }) {
+  if (kind === 'holiday') {
+    return (
+      <Tag color="purple" style={{ marginInlineEnd: 0, whiteSpace: 'normal', width: 'fit-content' }}>
+        {label ?? DAY_KIND.holiday.label}
+      </Tag>
+    )
+  }
+  if (kind === 'off') {
+    return (
+      <Typography.Text type="secondary" style={small}>
+        {DAY_KIND.off.label}
+      </Typography.Text>
+    )
+  }
+  return BADGE[kind] ? <Badge status={BADGE[kind]} text={<span style={small}>{DAY_KIND[kind].label}</span>} /> : null
+}
+
+function DayCell({ date, record, ctx }: { date: string; record?: Attendance; ctx: CalendarContext }) {
+  return (
+    <Flex vertical gap={2} style={{ ...small, lineHeight: 1.4 }}>
+      {record && (
+        <Typography.Text style={{ ...small, fontVariantNumeric: 'tabular-nums' }}>
+          {formatTime(record.clockInAt)} – {record.clockOutAt ? formatTime(record.clockOutAt) : '…'}
+        </Typography.Text>
+      )}
+      <KindMarker kind={dayKind(date, record, ctx)} label={ctx.holidays.get(date)} />
+      {record?.isLate && (
+        <Tag color="error" style={{ marginInlineEnd: 0, width: 'fit-content' }}>
+          Late
+        </Tag>
+      )}
+    </Flex>
+  )
+}
+
+function MonthHeader({ month, onMonthChange }: { month: Dayjs; onMonthChange: (month: Dayjs) => void }) {
+  return (
+    <Flex justify="space-between" align="center" wrap gap={12} style={{ paddingBottom: 12 }}>
+      <Flex align="center" gap={8}>
+        <Button icon={<LeftOutlined />} aria-label="Previous month" onClick={() => onMonthChange(month.subtract(1, 'month'))} />
+        <Typography.Title level={4} style={{ margin: 0, minWidth: 170, textAlign: 'center' }}>
+          {month.format('MMMM YYYY')}
+        </Typography.Title>
+        <Button icon={<RightOutlined />} aria-label="Next month" onClick={() => onMonthChange(month.add(1, 'month'))} />
+        <Button onClick={() => onMonthChange(dayjs())}>Today</Button>
+      </Flex>
+      <Flex gap={12} wrap align="center">
+        {LEGEND.map((kind) => (
+          <KindMarker key={kind} kind={kind} />
+        ))}
+      </Flex>
+    </Flex>
+  )
+}
+
+interface Props {
+  month: Dayjs
+  onMonthChange: (month: Dayjs) => void
+  records: Attendance[] | undefined
+  ctx: CalendarContext
+  loading?: boolean
+}
+
+/** Month view with clock-in/out times per day; absences, holidays and days off are marked, a click opens the details. */
+export function AttendanceCalendar({ month, onMonthChange, records, ctx, loading }: Props) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const byDate = new Map(records?.map((r) => [r.attendanceDate, r]))
+  const selectedRecord = selected ? byDate.get(selected) : undefined
+  const selectedKind = selected ? DAY_KIND[dayKind(selected, selectedRecord, ctx)] : null
+
+  return (
+    <Spin spinning={!!loading}>
+      <Calendar
+        value={month}
+        onPanelChange={onMonthChange}
+        onSelect={(d, { source }) => {
+          if (source === 'date' && d.isSame(month, 'month')) setSelected(d.format('YYYY-MM-DD'))
+        }}
+        cellRender={(date, info) => {
+          if (info.type !== 'date') return info.originNode
+          const key = date.format('YYYY-MM-DD')
+          return date.isSame(month, 'month') ? <DayCell date={key} record={byDate.get(key)} ctx={ctx} /> : null
+        }}
+        headerRender={() => <MonthHeader month={month} onMonthChange={onMonthChange} />}
+      />
+      <Drawer
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected && formatDate(selected)}
+        size={420}
+        extra={selectedKind?.label && <Tag color={selectedKind.color}>{selectedKind.label}</Tag>}
+      >
+        {selectedRecord ? (
+          <AttendanceDetail record={selectedRecord} />
+        ) : (
+          <Typography.Paragraph type="secondary">
+            {selected && ctx.holidays.has(selected)
+              ? `Public holiday: ${ctx.holidays.get(selected)}.`
+              : 'No attendance was recorded on this day.'}
+          </Typography.Paragraph>
+        )}
+      </Drawer>
+    </Spin>
+  )
+}

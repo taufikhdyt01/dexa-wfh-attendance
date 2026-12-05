@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { Brand } from '../layouts/AppLayout'
 
 export function LoginPage() {
   const { user, login } = useAuth()
@@ -30,12 +31,9 @@ export function LoginPage() {
   return (
     <Flex align="center" justify="center" style={{ minHeight: '100vh', padding: 24, background: '#f1f5f9' }}>
       <Card style={{ width: '100%', maxWidth: 400 }} styles={{ body: { padding: 32 } }}>
-        <Flex vertical align="center" gap={8} style={{ marginBottom: 28 }}>
-          <img src="/favicon.svg" alt="" width={44} height={44} />
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            WFH Attendance
-          </Typography.Title>
-          <Typography.Text type="secondary">Sign in to record your work-from-home attendance</Typography.Text>
+        <Flex vertical align="center" gap={16} style={{ marginBottom: 28 }}>
+          <Brand size={44} tagline />
+          <Typography.Text type="secondary">Sign in to your account to continue</Typography.Text>
         </Flex>
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Form layout="vertical" requiredMark={false} onFinish={onFinish} disabled={submitting}>

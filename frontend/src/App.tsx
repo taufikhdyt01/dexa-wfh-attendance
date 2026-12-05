@@ -1,17 +1,21 @@
+import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { useAuth } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AppLayout } from './layouts/AppLayout'
-import { EmployeesPage } from './pages/EmployeesPage'
-import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
-import { MonitoringPage } from './pages/MonitoringPage'
-import { TodayPage } from './pages/TodayPage'
 
-function Home() {
-  const { user } = useAuth()
-  return <Navigate to={user?.role === 'ADMIN' ? '/admin/attendance' : '/attendance'} replace />
-}
+// Pages load on demand so the first paint only ships the shell.
+const page = <K extends string>(load: () => Promise<Record<K, () => ReactNode>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })))
+
+const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
+const MyAttendancePage = page(() => import('./pages/MyAttendancePage'), 'MyAttendancePage')
+const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
+const EmployeesPage = page(() => import('./pages/EmployeesPage'), 'EmployeesPage')
+const AttendanceReportPage = page(() => import('./pages/AttendanceReportPage'), 'AttendanceReportPage')
+const WorkSchedulePage = page(() => import('./pages/WorkSchedulePage'), 'WorkSchedulePage')
+
+const adminOnly = (element: ReactNode) => <ProtectedRoute roles={['ADMIN']}>{element}</ProtectedRoute>
 
 export default function App() {
   return (
@@ -24,25 +28,12 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Home />} />
-        <Route path="attendance" element={<TodayPage />} />
-        <Route path="attendance/history" element={<HistoryPage />} />
-        <Route
-          path="admin/employees"
-          element={
-            <ProtectedRoute roles={['ADMIN']}>
-              <EmployeesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="admin/attendance"
-          element={
-            <ProtectedRoute roles={['ADMIN']}>
-              <MonitoringPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route index element={<DashboardPage />} />
+        <Route path="attendance" element={<MyAttendancePage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="admin/employees" element={adminOnly(<EmployeesPage />)} />
+        <Route path="admin/attendance" element={adminOnly(<AttendanceReportPage />)} />
+        <Route path="admin/work-schedule" element={adminOnly(<WorkSchedulePage />)} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

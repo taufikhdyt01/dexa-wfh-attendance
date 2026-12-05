@@ -1,18 +1,37 @@
 import {
   CalendarOutlined,
-  ClockCircleOutlined,
-  EyeOutlined,
+  DashboardOutlined,
+  FileSearchOutlined,
   LogoutOutlined,
   MenuOutlined,
+  ScheduleOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Dropdown, Flex, Grid, Layout, Menu, Tag, Typography, type MenuProps } from 'antd'
-import { useState } from 'react'
+import { Avatar, Button, Dropdown, Flex, Grid, Layout, Menu, Spin, Tag, Typography, type MenuProps } from 'antd'
+import { Suspense, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 
 const { Header, Sider, Content } = Layout
+
+export function Brand({ size = 28, tagline = false }: { size?: number; tagline?: boolean }) {
+  return (
+    <Flex align="center" gap={10}>
+      <img src="/favicon.svg" alt="" width={size} height={size} />
+      <Flex vertical style={{ lineHeight: 1.15 }}>
+        <Typography.Text strong style={{ fontSize: size * 0.6 }}>
+          HRIS
+        </Typography.Text>
+        {tagline && (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Human Resource Information System
+          </Typography.Text>
+        )}
+      </Flex>
+    </Flex>
+  )
+}
 
 export function AppLayout() {
   const { user, logout } = useAuth()
@@ -23,27 +42,31 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
 
   const items: MenuProps['items'] = [
+    { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
     {
       type: 'group',
-      label: 'My attendance',
-      children: [
-        { key: '/attendance', icon: <ClockCircleOutlined />, label: 'Today' },
-        { key: '/attendance/history', icon: <CalendarOutlined />, label: 'History' },
-      ],
+      label: 'Attendance',
+      children: [{ key: '/attendance', icon: <CalendarOutlined />, label: 'My Attendance' }],
     },
     ...(isAdmin
       ? [
           {
             type: 'group' as const,
-            label: 'HR admin',
+            label: 'HR Admin',
             children: [
               { key: '/admin/employees', icon: <TeamOutlined />, label: 'Employees' },
-              { key: '/admin/attendance', icon: <EyeOutlined />, label: 'Attendance monitoring' },
+              { key: '/admin/attendance', icon: <FileSearchOutlined />, label: 'Attendance Report' },
+              { key: '/admin/work-schedule', icon: <ScheduleOutlined />, label: 'Work Schedule' },
             ],
           },
         ]
       : []),
   ]
+
+  const go = (key: string) => {
+    navigate(key)
+    if (!screens.lg) setCollapsed(true)
+  }
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -53,34 +76,17 @@ export function AppLayout() {
         collapsed={collapsed}
         onBreakpoint={setCollapsed}
         trigger={null}
-        width={240}
+        width={248}
         theme="light"
         style={{ borderRight: '1px solid #f0f0f0' }}
       >
-        <Flex align="center" gap={10} style={{ height: 64, padding: '0 20px' }}>
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          <Typography.Text strong style={{ fontSize: 16 }}>
-            WFH Attendance
-          </Typography.Text>
-        </Flex>
-        <Menu
-          mode="inline"
-          selectedKeys={[pathname]}
-          items={items}
-          onClick={({ key }) => {
-            navigate(key)
-            if (!screens.lg) setCollapsed(true)
-          }}
-        />
+        <div style={{ height: 64, padding: '0 20px', display: 'flex', alignItems: 'center' }}>
+          <Brand />
+        </div>
+        <Menu mode="inline" selectedKeys={[pathname]} items={items} onClick={({ key }) => go(key)} />
       </Sider>
       <Layout>
-        <Header
-          style={{
-            background: '#fff',
-            borderBottom: '1px solid #f0f0f0',
-            padding: '0 24px',
-          }}
-        >
+        <Header style={{ background: '#fff', borderBottom: '1px solid #f0f0f0', padding: '0 24px' }}>
           <Flex justify={screens.lg ? 'flex-end' : 'space-between'} align="center" style={{ height: '100%' }}>
             {!screens.lg && (
               <Button
@@ -93,8 +99,13 @@ export function AppLayout() {
             <Dropdown
               trigger={['click']}
               menu={{
-                items: [{ key: 'logout', icon: <LogoutOutlined />, label: 'Sign out', danger: true }],
-                onClick: () => {
+                items: [
+                  { key: 'profile', icon: <UserOutlined />, label: 'My profile' },
+                  { type: 'divider' },
+                  { key: 'logout', icon: <LogoutOutlined />, label: 'Sign out', danger: true },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'profile') return go('/profile')
                   logout()
                   navigate('/login', { replace: true })
                 },
@@ -115,8 +126,10 @@ export function AppLayout() {
             </Dropdown>
           </Flex>
         </Header>
-        <Content style={{ padding: 24, maxWidth: 1200, width: '100%', margin: '0 auto' }}>
-          <Outlet />
+        <Content style={{ padding: 24, maxWidth: 1280, width: '100%', margin: '0 auto' }}>
+          <Suspense fallback={<Spin style={{ display: 'block', marginTop: 64 }} />}>
+            <Outlet />
+          </Suspense>
         </Content>
       </Layout>
     </Layout>

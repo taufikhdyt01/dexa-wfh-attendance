@@ -14,16 +14,28 @@ export interface Employee {
   updatedAt: string
 }
 
+export type EmployeeSummary = Pick<Employee, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'>
+
+export interface AttendanceBreak {
+  id: number
+  startedAt: string
+  endedAt: string | null
+}
+
 export interface Attendance {
   id: number
   employeeId: number
   attendanceDate: string
-  checkInAt: string
-  checkInPhoto: string
-  checkOutAt: string | null
-  checkOutPhoto: string | null
+  clockInAt: string
+  clockInPhoto: string
+  clockOutAt: string | null
+  clockOutPhoto: string | null
   notes: string | null
-  employee?: Pick<Employee, 'id' | 'employeeCode' | 'fullName' | 'department' | 'position'> | null
+  isLate: boolean
+  breaks: AttendanceBreak[]
+  breakMinutes: number
+  workMinutes: number | null
+  employee?: EmployeeSummary | null
 }
 
 export interface Paginated<T> {
@@ -45,10 +57,41 @@ export interface EmployeeInput {
   isActive: boolean
 }
 
-export interface AttendanceFilter {
+export interface DateRange {
+  dateFrom?: string
+  dateTo?: string
+}
+
+export interface AttendanceFilter extends DateRange {
   page: number
   limit: number
   employeeId?: number
-  dateFrom?: string
-  dateTo?: string
+}
+
+export interface WorkSchedule {
+  workStartTime: string
+  lateToleranceMinutes: number
+  /** 0 = Sunday ... 6 = Saturday */
+  workDays: number[]
+  updatedAt: string
+}
+
+export interface Holiday {
+  id: number
+  date: string
+  name: string
+}
+
+export interface AdminDashboard {
+  date: string
+  isWorkday: boolean
+  holiday: string | null
+  totalEmployees: number
+  clockedIn: number
+  onBreak: number
+  clockedOut: number
+  late: number
+  notClockedIn: EmployeeSummary[]
+  today: Attendance[]
+  trend: { date: string; isWorkday: boolean; present: number; late: number }[]
 }

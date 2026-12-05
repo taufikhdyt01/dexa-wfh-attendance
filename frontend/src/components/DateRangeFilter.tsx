@@ -1,12 +1,8 @@
 import { DatePicker } from 'antd'
 import dayjs from 'dayjs'
+import type { DateRange } from '../api/types'
 
 const { RangePicker } = DatePicker
-
-export interface DateRange {
-  dateFrom?: string
-  dateTo?: string
-}
 
 /** Inclusive date range picker that speaks the API's YYYY-MM-DD strings. */
 export function DateRangeFilter({ value, onChange }: { value: DateRange; onChange: (range: DateRange) => void }) {
