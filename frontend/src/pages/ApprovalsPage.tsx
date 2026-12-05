@@ -92,7 +92,7 @@ function decisionColumn<T extends { id: number; status: RequestStatus; reviewNot
   return {
     title: 'Status',
     key: 'decision',
-    width: 190,
+    width: 220,
     render: (_: unknown, row: T) =>
       row.status === 'PENDING' ? (
         <Flex gap={8}>
